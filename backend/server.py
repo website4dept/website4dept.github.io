@@ -1421,8 +1421,184 @@ def api_admin_upload(req, pid):
 
 
 # ----- admin: notices -----
+
+# ---------------------------------------------------------------------------
+# The seminar calendar, as a file a calendar app understands
+# ---------------------------------------------------------------------------
+# Two ways to use it. A person can download one talk, or subscribe once to the
+# whole feed and have every seminar the department publishes afterwards appear
+# in their own calendar without doing anything again.
+#
+# Times are written in UTC. The alternative, TZID=Asia/Kolkata, needs a
+# VTIMEZONE block that some clients still read badly; UTC is understood
+# everywhere and India has no daylight saving to complicate the arithmetic.
+
+IST_OFFSET = timedelta(hours=5, minutes=30)
+
+
+def ics_escape(v):
+    return (str(v or "").replace("\\", "\\\\").replace(";", "\\;")
+            .replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n"))
+
+
+def ics_fold(line):
+    """RFC 5545 wants no line longer than 75 octets; continuations begin with a space."""
+    out, cur = [], line
+    while len(cur.encode("utf-8")) > 73:
+        cut = 73
+        while cut > 1 and len(cur[:cut].encode("utf-8")) > 73:
+            cut -= 1
+        out.append(cur[:cut])
+        cur = " " + cur[cut:]
+    out.append(cur)
+    return out
+
+
+def ics_stamp(day, clock):
+    """'2026-12-05' + '16:00' (Indian time) -> '20261205T103000Z'."""
+    try:
+        t = datetime.strptime(day + " " + clock, "%Y-%m-%d %H:%M") - IST_OFFSET
+    except Exception:
+        return ""
+    return t.strftime("%Y%m%dT%H%M%SZ")
+
+
+TIME_RANGE = re.compile(r"(\d{1,2}:\d{2})\s*(?:to|-|\u2013|\u2014)\s*(\d{1,2}:\d{2})")
+
+
+def notice_times(n):
+    """The clock times of an event. Newer ones carry them; older ones say
+    "16:00 to 17:00" in a text field, so that is read as a fallback."""
+    a, b = (n.get("start") or "").strip(), (n.get("end") or "").strip()
+    if not (a and b):
+        m = TIME_RANGE.search(str(n.get("time") or ""))
+        if m:
+            a, b = m.group(1), m.group(2)
+    if a and len(a) == 4:
+        a = "0" + a
+    if b and len(b) == 4:
+        b = "0" + b
+    return a, b
+
+
+# The eight scholar milestones, for notices published before sem_group existed.
+MILESTONE_TYPES = ("self-study", "registration", "enhancement", "presentation",
+                   "extension-1", "extension-2", "extension-3", "extension-4")
+
+
+def is_milestone(n):
+    g = n.get("sem_group")
+    return g == "scholar" if g else (n.get("sem_type") in MILESTONE_TYPES)
+
+
+def event_summary(n):
+    """The single line a calendar app shows, and often cuts short.
+
+    A scholar's milestone and a research talk want opposite things here.
+
+    For a milestone, what identifies it is WHICH milestone and WHOSE: the
+    department knows three Registration Seminars apart by the name, not by the
+    thesis topic, and the topic is usually too long to survive a week view
+    anyway. So: "Registration Seminar - Rahul Bera", with the title of the talk
+    kept in the description.
+
+    For a talk it is the other way round. The title is the reason anybody comes,
+    and the speaker qualifies it: "Sparse graphs and expansion - A Visitor".
+    """
+    kind = (n.get("tag") or "Seminar").strip()
+    who = (n.get("speaker") or "").strip()
+    title = (n.get("title") or "").strip()
+    parts = [kind, who] if is_milestone(n) else [title, who]
+    return " \u2014 ".join(x for x in parts if x) or title or kind
+
+
+def event_description(n):
+    """The body of the calendar entry. Everything the single line could not hold."""
+    lines = []
+    if is_milestone(n) and (n.get("title") or "").strip():
+        lines.append("Talk: " + n["title"].strip())
+    who = " / ".join(x for x in (n.get("speaker"), n.get("affiliation")) if x)
+    if who:
+        lines.append(("Scholar: " if is_milestone(n) else "Speaker: ") + who)
+    if (n.get("host") or "").strip():
+        lines.append(("Supervisor: " if is_milestone(n) else "Host: ") + n["host"].strip())
+    body = (n.get("body") or "").strip()
+    return "\n\n".join(x for x in ["\n".join(lines), body] if x)
+
+
+def seminar_events(only_id=None):
+    """Published seminars, newest first. A seminar is an event notice that came
+    from a booking, so it carries a sem_type."""
+    out = []
+    for n in all_notices():
+        if n.get("kind") != "event" or n.get("draft"):
+            continue
+        if only_id is not None and int(n.get("id") or 0) != int(only_id):
+            continue
+        if only_id is None and not n.get("sem_type"):
+            continue
+        out.append(n)
+    return out
+
+
+def ics_document(events, name):
+    host = (CFG.get("public_url") or "maths.iitkgp.ac.in").replace("https://", "").replace("http://", "").strip("/")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
+             "PRODID:-//IIT Kharagpur//Department of Mathematics//EN",
+             "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             "X-WR-CALNAME:" + ics_escape(name),
+             "X-WR-TIMEZONE:Asia/Kolkata"]
+    stamp = now().strftime("%Y%m%dT%H%M%SZ")
+    for n in events:
+        day = n.get("date") or ""
+        a, b = notice_times(n)
+        start, end = ics_stamp(day, a), ics_stamp(day, b)
+        if not start:
+            continue
+        body = event_description(n)
+        lines += ["BEGIN:VEVENT",
+                  "UID:seminar-{}@{}".format(n.get("id"), host),
+                  "DTSTAMP:" + stamp, "DTSTART:" + start,
+                  "DTEND:" + (end or start),
+                  "SUMMARY:" + ics_escape(event_summary(n)),
+                  "LOCATION:" + ics_escape(n.get("venue")),
+                  "CATEGORIES:" + ics_escape(n.get("tag") or "Seminar")]
+        if body:
+            lines.append("DESCRIPTION:" + ics_escape(body))
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    folded = []
+    for l in lines:
+        folded.extend(ics_fold(l))
+    return ("\r\n".join(folded) + "\r\n").encode("utf-8")
+
+
+@route("GET", "/api/seminars.ics")
+def api_seminars_ics(req):
+    """The whole feed. Subscribe to this once and new talks arrive by themselves."""
+    body = ics_document(seminar_events(), "Mathematics Seminars \u2014 IIT Kharagpur")
+    return ("RAW", "text/calendar; charset=utf-8", body,
+            [("Content-Disposition", 'inline; filename="maths-seminars.ics"'),
+             ("Cache-Control", "public, max-age=900")])
+
+
+@route("GET", r"/api/seminars/(\d+).ics")
+def api_seminar_ics(req, nid):
+    """One talk, for the Add to calendar button."""
+    ev = seminar_events(only_id=nid)
+    if not ev:
+        raise ApiError(404, "No such seminar.")
+    body = ics_document(ev, ev[0].get("title") or "Seminar")
+    return ("RAW", "text/calendar; charset=utf-8", body,
+            [("Content-Disposition", 'attachment; filename="seminar-{}.ics"'.format(nid))])
+
+
 NOTICE_FIELDS = {"kind", "title", "tag", "date", "end_date", "link", "body", "is_new", "pinned", "expires", "draft",
-                 "speaker", "affiliation", "venue", "time", "publish_on", "urgent", "attachment"}
+                 "speaker", "affiliation", "venue", "time", "publish_on", "urgent", "attachment",
+                 # a seminar published from a booking: which of the department's
+                 # eleven kinds it is, the clock times for a calendar file, and
+                 # the faculty member hosting it
+                 "sem_type", "sem_group", "start", "end", "host"}
 
 
 def clean_notice(d):

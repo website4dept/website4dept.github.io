@@ -411,3 +411,8 @@ tr.fm-off td{background:#fbfbfb;opacity:.72}
 
 /* when each request arrived - the queues are in that order */
 .bk-asked{color:#8a949a}
+
+/* the kind of seminar, beside a booking in the Today list */
+.bk-sem{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.8px;
+  text-transform:uppercase;color:#2f5d7c;background:#eef4f8;border:1px solid #cfdee8;
+  padding:2px 6px;margin-top:4px}

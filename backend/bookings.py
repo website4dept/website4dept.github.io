@@ -92,6 +92,13 @@ CREATE TABLE IF NOT EXISTS bookings(
   release_hash TEXT NOT NULL DEFAULT '',       -- lets the booker give the room back from the e-mail
   no_show INTEGER NOT NULL DEFAULT 0,          -- the office saw that nobody used the room
   notice_id INTEGER,                           -- the Notice Board entry made from this booking
+  -- A booking that is also a seminar carries the talk itself, asked for at the
+  -- moment of booking rather than chased afterwards. See SEMINAR_TYPES.
+  sem_type TEXT NOT NULL DEFAULT '',           -- '' = an ordinary room booking
+  talk_title TEXT NOT NULL DEFAULT '',
+  abstract TEXT NOT NULL DEFAULT '',
+  speaker TEXT NOT NULL DEFAULT '',
+  speaker_affil TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',      -- pending|returned|forwarded|approved|rejected|cancelled
   auto INTEGER NOT NULL DEFAULT 0,             -- approved by the auto-approve rule
   -- The Head approving is not the end of it.  The office confirms afterwards,
@@ -188,6 +195,39 @@ def status_label(b):
     return STATUS_LABEL.get(b["status"], b["status"])
 
 
+# ---------------------------------------------------------------------------
+# The kinds of seminar the department runs
+# ---------------------------------------------------------------------------
+# Eight of them are the milestones a research scholar passes through, where the
+# speaker IS the scholar and the affiliation is this department -- so the form
+# fills both in and does not ask. The last three are research talks, where the
+# speaker may come from anywhere and has to be typed.
+#
+#   id            what the website prints                  group
+SEMINAR_TYPES = [
+    ("self-study",   "Self Study Seminar",         "scholar"),
+    ("registration", "Registration Seminar",       "scholar"),
+    ("enhancement",  "Enhancement Seminar",        "scholar"),
+    ("presentation", "Presentation Seminar",       "scholar"),
+    ("extension-1",  "Extension I",                "scholar"),
+    ("extension-2",  "Extension II",               "scholar"),
+    ("extension-3",  "Extension III",              "scholar"),
+    ("extension-4",  "Extension IV",               "scholar"),
+    ("weekly",       "Weekly Departmental Talk",   "talk"),
+    ("special",      "Special Talk",               "talk"),
+    ("other",        "Other Seminar",              "talk"),
+]
+SEMINAR_LABEL = {k: lab for k, lab, _g in SEMINAR_TYPES}
+SEMINAR_GROUP = {k: g for k, _lab, g in SEMINAR_TYPES}
+HOME_AFFILIATION = "Department of Mathematics, IIT Kharagpur"
+
+
+def seminar_choices():
+    """What the booking forms show in the "kind of seminar" list."""
+    return [{"id": k, "label": lab, "group": g,
+             "asks_speaker": g == "talk"} for k, lab, g in SEMINAR_TYPES]
+
+
 NEW_COLUMNS = [
     ("requester_name", "TEXT NOT NULL DEFAULT ''"), ("requester_email", "TEXT NOT NULL DEFAULT ''"),
     ("roll", "TEXT NOT NULL DEFAULT ''"), ("phone", "TEXT NOT NULL DEFAULT ''"),
@@ -196,6 +236,10 @@ NEW_COLUMNS = [
     ("source", "TEXT NOT NULL DEFAULT 'portal'"), ("release_hash", "TEXT NOT NULL DEFAULT ''"),
     ("no_show", "INTEGER NOT NULL DEFAULT 0"), ("notice_id", "INTEGER"),
     ("confirmed", "INTEGER NOT NULL DEFAULT 0"), ("confirmed_by", "INTEGER"), ("confirmed_at", "TEXT"),
+    # a booking that is also a seminar carries the talk with it
+    ("sem_type", "TEXT NOT NULL DEFAULT ''"), ("talk_title", "TEXT NOT NULL DEFAULT ''"),
+    ("abstract", "TEXT NOT NULL DEFAULT ''"), ("speaker", "TEXT NOT NULL DEFAULT ''"),
+    ("speaker_affil", "TEXT NOT NULL DEFAULT ''"),
 ]
 NEW_ROOM_COLUMNS = [("custodian", "TEXT NOT NULL DEFAULT ''")]
 
@@ -622,6 +666,14 @@ def booking_public(b, who=False):
            "awaiting_office": b["status"] == "approved" and not b["confirmed"],
            "auto": bool(b["auto"]), "note": b["decision_note"], "created": b["created"],
            "decided_at": b["decided_at"] or ""}
+    # the seminar half, when this booking is one
+    out["sem_type"] = b["sem_type"] or ""
+    out["sem_label"] = SEMINAR_LABEL.get(b["sem_type"], "")
+    if b["sem_type"]:
+        out["talk_title"] = b["talk_title"]
+        out["abstract"] = b["abstract"]
+        out["speaker"] = b["speaker"]
+        out["speaker_affil"] = b["speaker_affil"]
     out["advisor"] = b["advisor_name"]
     if who:
         # office and HoD only: the real person, their roll number and phone
@@ -842,7 +894,7 @@ def api_mine(req):
 # 9. API - making and changing a request
 # ---------------------------------------------------------------------------
 def read_request_body(d):
-    return {
+    out = {
         "room_id": int(d.get("room_id") or 0),
         "on_date": ymd(d.get("date")),
         "t_start": hhmm(d.get("start")),
@@ -854,6 +906,34 @@ def read_request_body(d):
         "outside": 1 if d.get("outside") else 0,
         "hide_name": 1 if d.get("hide_name") else 0,
     }
+    out.update(read_seminar(d))
+    return out
+
+
+def read_seminar(d):
+    """The seminar half of a booking form. Blank for an ordinary booking.
+
+    A scholar's milestone seminar does not ask who is speaking: it is the person
+    booking, in this department. A research talk does ask, because the speaker
+    may be visiting.
+    """
+    kind = str(d.get("sem_type") or "").strip()
+    if not kind:
+        return {"sem_type": "", "talk_title": "", "abstract": "", "speaker": "", "speaker_affil": ""}
+    if kind not in SEMINAR_LABEL:
+        raise S.ApiError(400, "That is not one of the kinds of seminar the department runs.")
+    out = {
+        "sem_type": kind,
+        "talk_title": text(d.get("talk_title"), 200, "The title of the talk"),
+        "abstract": text(d.get("abstract"), 4000, "The abstract"),
+        "speaker": text(d.get("speaker"), 140, "The speaker"),
+        "speaker_affil": text(d.get("speaker_affil"), 200, "The speaker\u2019s affiliation"),
+    }
+    if not out["talk_title"]:
+        raise S.ApiError(400, "Please give the title of the talk.")
+    if SEMINAR_GROUP[kind] == "talk" and not out["speaker"]:
+        raise S.ApiError(400, "Please give the name of the speaker.")
+    return out
 
 
 def route_new_booking(req, b, room, actor_email):
@@ -917,14 +997,23 @@ def api_create(req):
 def insert_booking(d, user_id, person_id, source, requester_name, requester_email, roll, phone, advisor):
     """Writes the row and gives it its reference number. Used by both ways in."""
     at = S.iso(S.now())
+    # A scholar's own milestone seminar: the speaker is the person booking and
+    # the affiliation is this department, so neither was asked for on the form.
+    sem = {k: d.get(k, "") for k in ("sem_type", "talk_title", "abstract", "speaker", "speaker_affil")}
+    if sem["sem_type"] and SEMINAR_GROUP.get(sem["sem_type"]) == "scholar":
+        sem["speaker"] = sem["speaker"] or requester_name
+        sem["speaker_affil"] = sem["speaker_affil"] or HOME_AFFILIATION
+
     cur = S.q("INSERT INTO bookings(ref,room_id,user_id,person_id,on_date,t_start,t_end,title,purpose,"
               "attendees,needs,outside,hide_name,status,created,updated,"
-              "requester_name,requester_email,roll,phone,advisor_id,advisor_name,advisor_email,source)"
-              " VALUES('',?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?,?,?,?,?,?,?)",
+              "requester_name,requester_email,roll,phone,advisor_id,advisor_name,advisor_email,source,"
+              "sem_type,talk_title,abstract,speaker,speaker_affil)"
+              " VALUES('',?,?,?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (d["room_id"], user_id, person_id, d["on_date"], d["t_start"], d["t_end"], d["title"],
                d["purpose"], d["attendees"], d["needs"], d["outside"], d["hide_name"], at, at,
                requester_name, requester_email, roll, phone,
-               advisor["id"], advisor["name"], advisor["email"], source))
+               advisor["id"], advisor["name"], advisor["email"], source,
+               sem["sem_type"], sem["talk_title"], sem["abstract"], sem["speaker"], sem["speaker_affil"]))
     bid = cur.lastrowid
     S.q("UPDATE bookings SET ref=? WHERE id=?", ("MA-B-{}-{:04d}".format(d["on_date"][:4], bid), bid))
     return booking_row(bid)
@@ -944,10 +1033,17 @@ def api_update(req, bid):
         raise S.ApiError(400, "Please say what the room is for.")
     room = room_row(d["room_id"])
     check_slot(room, d["on_date"], d["t_start"], d["t_end"], ignore_id=b["id"])
+    # the seminar half travels with the correction, same rule as a new request
+    if d["sem_type"] and SEMINAR_GROUP.get(d["sem_type"]) == "scholar":
+        d["speaker"] = d["speaker"] or b["requester_name"]
+        d["speaker_affil"] = d["speaker_affil"] or HOME_AFFILIATION
     S.q("UPDATE bookings SET room_id=?,on_date=?,t_start=?,t_end=?,title=?,purpose=?,attendees=?,needs=?,"
-        "outside=?,hide_name=?,status='pending',decision_note='',updated=? WHERE id=?",
+        "outside=?,hide_name=?,sem_type=?,talk_title=?,abstract=?,speaker=?,speaker_affil=?,"
+        "status='pending',decision_note='',updated=? WHERE id=?",
         (room["id"], d["on_date"], d["t_start"], d["t_end"], d["title"], d["purpose"], d["attendees"],
-         d["needs"], d["outside"], d["hide_name"], S.iso(S.now()), b["id"]))
+         d["needs"], d["outside"], d["hide_name"],
+         d["sem_type"], d["talk_title"], d["abstract"], d["speaker"], d["speaker_affil"],
+         S.iso(S.now()), b["id"]))
     b = booking_row(b["id"])
     log(b["id"], u["email"], "resubmitted")
     mail_submitted(b, room)
@@ -1609,6 +1705,7 @@ def api_open_config(req):
             "day_start": c["day_start"], "day_end": c["day_end"], "max_days_ahead": c["max_days_ahead"],
             "blackout": c["blackout"], "register_ready": register_size() > 0,
             "domains": c["student_domains"],
+            "seminar_types": seminar_choices(),
             "booking_on": on,
             "booking_off_message": "" if on else FORM_OFF,
             "booking_off_note": "" if on else str(c["public_booking_note"] or "")}
@@ -1880,19 +1977,33 @@ def api_publish_notice(req, bid):
         raise S.ApiError(400, "This booking is already on the Notice Board.")
     room = room_row(b["room_id"])
     d = req.json() or {}
+    # Whatever the booker gave at the time of booking is the default. The office
+    # may still correct any of it here, which is why each line falls back rather
+    # than simply using the booking.
     notice = S.clean_notice({
         "kind": "event",
-        "tag": text(d.get("tag"), 40, "The tag") or "Seminar",
-        "title": text(d.get("title"), 160, "The title") or b["title"],
+        "tag": text(d.get("tag"), 40, "The tag") or SEMINAR_LABEL.get(b["sem_type"], "") or "Seminar",
+        "sem_type": b["sem_type"] or "other",
+        # "scholar" or "talk". Carried on the notice so the calendar writer can
+        # title the entry correctly without reaching back into this module.
+        "sem_group": SEMINAR_GROUP.get(b["sem_type"], "talk"),
+        "title": text(d.get("title"), 200, "The title") or b["talk_title"] or b["title"],
         "date": b["on_date"],
         "time": "{} to {}".format(b["t_start"], b["t_end"]),
+        "start": b["t_start"],
+        "end": b["t_end"],
         "venue": room["name"] + ((", " + room["location"]) if room["location"] else ""),
-        "speaker": text(d.get("speaker"), 120, "The speaker"),
-        "affiliation": text(d.get("affiliation"), 160, "The affiliation"),
-        "body": text(d.get("body"), 2000, "The details") or b["purpose"],
-        "link": "news-events.html",
+        "speaker": text(d.get("speaker"), 140, "The speaker") or b["speaker"],
+        "affiliation": text(d.get("affiliation"), 200, "The affiliation") or b["speaker_affil"],
+        "host": b["advisor_name"],
+        "body": text(d.get("body"), 4000, "The details") or b["abstract"] or b["purpose"],
+        "link": "seminars.html",
         "is_new": True,
-        "expires": b["on_date"],
+        # No "expires". It used to be set to the day of the talk, which dropped
+        # the seminar out of the live list the next morning -- and because the
+        # Past events list is built FROM the live list, the talk never reached
+        # the archive either. It simply vanished. The upcoming/past split is
+        # done on the date itself, so an expiry is not needed at all.
     })
     cur = S.q("INSERT INTO notices(data,created,updated) VALUES(?,?,?)",
               (json.dumps(notice, ensure_ascii=False), S.iso(S.now()), S.iso(S.now())))
@@ -2071,7 +2182,8 @@ def api_today(req):
 # ---------------------------------------------------------------------------
 def api_rooms(req):
     S.require_ready_user(req)
-    return {"rooms": [room_public(r) for r in S.q("SELECT * FROM rooms ORDER BY sort, name").fetchall()]}
+    return {"rooms": [room_public(r) for r in S.q("SELECT * FROM rooms ORDER BY sort, name").fetchall()],
+            "seminar_types": seminar_choices()}
 
 
 def read_room(d):

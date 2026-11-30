@@ -25,7 +25,7 @@ def check(label, cond, extra=""):
 # ---- fake browser -----------------------------------------------------------
 class Client:
     def __init__(self, sid=None, csrf=None): self.sid, self.csrf = sid, csrf
-    def __call__(self, method, path, body=None, query=""):
+    def __call__(self, method, path, body=None, query="", as_text=False):
         raw = json.dumps(body).encode() if body is not None else b""
         env = {"REQUEST_METHOD": method, "PATH_INFO": path, "QUERY_STRING": query,
                "CONTENT_LENGTH": str(len(raw)), "wsgi.input": io.BytesIO(raw),
@@ -36,7 +36,11 @@ class Client:
         def start(status, headers): out["status"] = int(status.split()[0])
         with contextlib.redirect_stdout(io.StringIO()):      # e-mails still reach data/outbox
             chunks = server.app(env, start)
-        return out["status"], json.loads(b"".join(chunks).decode() or "{}")
+        data = b"".join(chunks)
+        # as_text=True for anything that is not JSON, such as the .ics calendar feed
+        if as_text:
+            return out["status"], data.decode("utf-8", "replace")
+        return out["status"], json.loads(data.decode() or "{}")
 
 def make_user(email, role, person_id=None):
     server.q("DELETE FROM users WHERE email=?", (email,))
@@ -719,6 +723,128 @@ check("and the old note is gone, not waiting to reappear", d["booking_off_note"]
 check("the setting was written down in the activity log",
       server.q1("SELECT COUNT(*) c FROM audit WHERE action='booking.settings'"
                 " AND detail LIKE '%public_booking%'")["c"] >= 2)
+
+print("\n--- seminars: the eleven kinds, carried from the booking ---")
+s, d = Client()("GET", "/api/bookings/open/config")
+kinds = d.get("seminar_types") or []
+check("the booking form is offered all eleven kinds", len(kinds) == 11, len(kinds))
+check("the scholar milestones do not ask who is speaking",
+      all(not k["asks_speaker"] for k in kinds[:8]), [k["id"] for k in kinds[:8] if k["asks_speaker"]])
+check("the three talks do", all(k["asks_speaker"] for k in kinds[8:]),
+      [k["id"] for k in kinds[8:] if not k["asks_speaker"]])
+
+SEMDAY = (server.now() + server.timedelta(days=52)).strftime("%Y-%m-%d")
+
+# a talk: the speaker has to be named
+s, d = prof("POST", "/api/bookings", {"room_id": HALL, "date": SEMDAY, "start": "16:00", "end": "17:00",
+                                      "title": "Seminar hall", "sem_type": "special",
+                                      "talk_title": "A visiting talk"})
+check("a Special Talk without a speaker is refused", s == 400, (s, d.get("error")))
+
+s, d = prof("POST", "/api/bookings", {"room_id": HALL, "date": SEMDAY, "start": "16:00", "end": "17:00",
+                                      "title": "Seminar hall", "sem_type": "special",
+                                      "speaker": "A Visitor"})
+check("and so is one with no title for the talk", s == 400, (s, d.get("error")))
+
+s, d = prof("POST", "/api/bookings", {"room_id": HALL, "date": SEMDAY, "start": "16:00", "end": "17:00",
+                                      "title": "Seminar hall", "sem_type": "not-a-real-kind",
+                                      "talk_title": "x", "speaker": "y"})
+check("an invented kind of seminar is refused", s == 400, s)
+
+s, d = prof("POST", "/api/bookings", {"room_id": HALL, "date": SEMDAY, "start": "16:00", "end": "17:00",
+                                      "title": "Seminar hall", "sem_type": "special",
+                                      "talk_title": "Lattices after NIST", "speaker": "A Visitor",
+                                      "speaker_affil": "Another Institute",
+                                      "abstract": "What standardisation means for implementers."})
+check("a complete Special Talk is accepted", s == 200, (s, d.get("error")))
+TALK = (d.get("booking") or {}).get("id") or d.get("id")
+
+# a scholar milestone: the speaker is the person booking, filled in by the server
+s, d = scholar("POST", "/api/bookings", {"room_id": HALL, "date": SEMDAY, "start": "11:00", "end": "12:00",
+                                         "title": "Seminar hall", "sem_type": "registration",
+                                         "talk_title": "Registration seminar talk"})
+check("a Registration Seminar needs no speaker typed in", s == 200, (s, d.get("error")))
+MILE = (d.get("booking") or {}).get("id") or d.get("id")
+if MILE:
+    row = server.q1("SELECT * FROM bookings WHERE id=?", (MILE,))
+    check("the scholar is recorded as the speaker", bool(row["speaker"]), row["speaker"])
+    check("with this department as the affiliation",
+          row["speaker_affil"] == "Department of Mathematics, IIT Kharagpur", row["speaker_affil"])
+
+# an ordinary booking is untouched by any of it
+s, d = prof("POST", "/api/bookings", {"room_id": ROOM, "date": SEMDAY, "start": "09:00", "end": "10:00",
+                                      "title": "An ordinary class"})
+check("an ordinary booking still needs no seminar fields", s == 200, (s, d.get("error")))
+PLAIN = (d.get("booking") or {}).get("id") or d.get("id")
+if PLAIN:
+    check("and carries no kind of seminar",
+          server.q1("SELECT sem_type FROM bookings WHERE id=?", (PLAIN,))["sem_type"] == "")
+
+# publishing: nothing to type, and the talk reaches the Seminars page
+if TALK:
+    server.q("UPDATE bookings SET status='approved', confirmed=1 WHERE id=?", (TALK,))
+    s, d = office("POST", "/api/bookings/%d/notice" % TALK, {})
+    check("the office publishes it without typing anything", s == 200, (s, d.get("error")))
+    nid = d.get("notice_id")
+    n = json.loads(server.q1("SELECT data FROM notices WHERE id=?", (nid,))["data"]) if nid else {}
+    check("the notice carries the kind of seminar", n.get("sem_type") == "special", n.get("sem_type"))
+    check("the title of the talk, not the room booking line",
+          n.get("title") == "Lattices after NIST", n.get("title"))
+    check("the speaker", n.get("speaker") == "A Visitor", n.get("speaker"))
+    check("the affiliation", n.get("affiliation") == "Another Institute", n.get("affiliation"))
+    check("the abstract as the body", "standardisation" in (n.get("body") or ""), n.get("body"))
+    check("and the clock times a calendar file needs",
+          n.get("start") == "16:00" and n.get("end") == "17:00", (n.get("start"), n.get("end")))
+    check("it links to the Seminars page", n.get("link") == "seminars.html", n.get("link"))
+    check("THE BUG: it is not given an expiry, so it survives into the archive",
+          not n.get("expires"), n.get("expires"))
+
+print("\n--- the seminar calendar file ---")
+s, d = Client()("GET", "/api/seminars.ics", as_text=True)
+check("the feed is served", s == 200, s)
+ics = d if isinstance(d, str) else (d or b"").decode("utf-8", "replace")
+check("it is a calendar", ics.startswith("BEGIN:VCALENDAR"), ics[:40])
+check("it holds the talk", "Lattices after NIST" in ics)
+check("16:00 Indian time is written as 10:30 UTC", "T103000Z" in ics, [l for l in ics.split("\r\n") if "DTSTART" in l])
+check("commas in a title are escaped", "\\," in ics or "," not in "Lattices after NIST")
+check("no line is longer than 75 octets",
+      all(len(l.encode("utf-8")) <= 75 for l in ics.split("\r\n")),
+      max((len(l.encode("utf-8")) for l in ics.split("\r\n")), default=0))
+
+print("\n--- how a seminar is titled in a calendar ---")
+# A scholar's milestone and a research talk want opposite things on the single
+# line a calendar app shows. See event_summary() in server.py.
+mile = {"tag": "Registration Seminar", "sem_type": "registration", "sem_group": "scholar",
+        "title": "Anamorphic inner product functional encryption",
+        "speaker": "Rahul Bera", "affiliation": "Department of Mathematics, IIT Kharagpur",
+        "host": "Ratna Dutta", "body": "For the doctoral programme."}
+talk = {"tag": "Special Talk", "sem_type": "special", "sem_group": "talk",
+        "title": "Lattices after NIST", "speaker": "A Visitor",
+        "affiliation": "Another Institute", "host": "Ratna Dutta", "body": "An abstract."}
+
+check("a milestone is titled by which seminar and whose",
+      server.event_summary(mile) == "Registration Seminar \u2014 Rahul Bera",
+      server.event_summary(mile))
+check("a talk is titled by its subject and speaker",
+      server.event_summary(talk) == "Lattices after NIST \u2014 A Visitor",
+      server.event_summary(talk))
+check("the milestone keeps its talk title in the description",
+      "Talk: Anamorphic inner product functional encryption" in server.event_description(mile))
+check("and names the supervisor, not a host",
+      "Supervisor: Ratna Dutta" in server.event_description(mile)
+      and "Host:" not in server.event_description(mile))
+check("a talk names a host, not a supervisor",
+      "Host: Ratna Dutta" in server.event_description(talk)
+      and "Supervisor:" not in server.event_description(talk))
+check("a talk does not repeat its own title in the description",
+      "Talk: " not in server.event_description(talk), server.event_description(talk))
+check("an older notice with no sem_group is still read correctly",
+      server.is_milestone({"sem_type": "extension-3"}) and
+      not server.is_milestone({"sem_type": "weekly"}))
+check("a seminar with no speaker still gets a usable title",
+      server.event_summary({"tag": "Self Study Seminar", "sem_group": "scholar", "title": "T"})
+      == "Self Study Seminar", server.event_summary({"tag": "Self Study Seminar",
+                                                     "sem_group": "scholar", "title": "T"}))
 
 print("\n--- e-mails ---")
 out = sorted(os.listdir(DATA + "/outbox")) if os.path.isdir(DATA + "/outbox") else []

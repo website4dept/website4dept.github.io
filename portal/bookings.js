@@ -581,12 +581,17 @@
       '<div class="ptable-wrap"><table class="ptable"><thead><tr><th>Date &amp; time</th><th>Room</th><th>Purpose</th>' +
         '<th>Booked by</th><th></th></tr></thead><tbody>' +
         (d.upcoming.length ? d.upcoming.map(b => '<tr><td>' + when(b) + '<br><small>' + esc(b.ref) + '</small></td><td>' + esc(b.room) + '</td>' +
-          '<td>' + esc(b.title) + (b.auto ? ' <small>(auto-approved)</small>' : '') + '</td><td>' + esc(b.by) + '</td>' +
+          '<td>' + esc(b.title) + (b.auto ? ' <small>(auto-approved)</small>' : '') +
+            (b.sem_label ? '<br><span class="bk-sem">' + esc(b.sem_label) + '</span> '
+              + esc(b.talk_title || '') : '') +
+          '</td><td>' + esc(b.by) + '</td>' +
           '<td class="actions">' +
           (b.on_board ? '<small>on the Notice Board</small>'
                       : (b.confirmed
                           ? (canOffice() || canHod()
-                              ? '<button class="btn btn-light btn-sm" data-notice="' + b.id + '">Put on Notice Board</button>'
+                              ? '<button class="btn btn-light btn-sm" data-notice="' + b.id + '"' +
+                                (b.sem_type ? ' data-sem="1"' : '') + '>' +
+                                (b.sem_type ? 'Publish seminar' : 'Put on Notice Board') + '</button>'
                               : '')
                           : '<small>confirm it first</small>')) +
           (canOffice() || canHod()
@@ -657,13 +662,23 @@
       catch (err){ toast(err.message, true); }
     }));
     $$('[data-notice]').forEach(btn => btn.addEventListener('click', async () => {
-      const speaker = prompt('Speaker\u2019s name for the Notice Board (leave empty if there is none):', '');
-      if (speaker === null) return;
-      const affiliation = speaker.trim() ? (prompt('Their institution (optional):', '') || '') : '';
+      let body = {};
+      if (btn.dataset.sem){
+        // A seminar carries its own title, speaker, affiliation and abstract,
+        // given on the booking form. Nothing to type: just say yes.
+        if (!confirm('Publish this seminar on the Seminars page and the Notice Board?\n\n' +
+                     'The title, speaker and abstract come from the booking. ' +
+                     'You can edit them afterwards in Notices.')) return;
+      } else {
+        const speaker = prompt('Speaker\u2019s name for the Notice Board (leave empty if there is none):', '');
+        if (speaker === null) return;
+        const affiliation = speaker.trim() ? (prompt('Their institution (optional):', '') || '') : '';
+        body = {speaker: speaker.trim(), affiliation: affiliation.trim()};
+      }
       try {
-        await api('POST', '/bookings/' + btn.dataset.notice + '/notice',
-                  {speaker: speaker.trim(), affiliation: affiliation.trim()});
-        toast('Added to the Notice Board and News & Events.');
+        await api('POST', '/bookings/' + btn.dataset.notice + '/notice', body);
+        toast(btn.dataset.sem ? 'Published. It is on the Seminars page now.'
+                              : 'Added to the Notice Board and News & Events.');
         redraw();
       } catch (err){ toast(err.message, true); }
     }));
