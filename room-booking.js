@@ -151,56 +151,22 @@
   /* ---------------- the page ---------------- */
   let SEL = {room: null, month: null, date: null, data: null};
 
-  /* ---------------- is this booking a seminar? ----------------
-     Asked here, at the moment of booking, rather than chased out of the host
-     afterwards: whoever is booking the hall already knows the title and who is
-     speaking. The office then publishes it with one tick and nothing to type.
+  /* One question, one title field.
 
-     The eight scholar milestones do not ask who is speaking -- it is the person
-     booking, in this department -- so those fields stay hidden and the server
-     fills them in. The three talks do ask, because the speaker may be visiting. */
-  function seminarBlock(){
-    const types = CFG.seminar_types || [];
-    if (!types.length) return '';
-    return '<h3>4 &nbsp;Is this a seminar?</h3>' +
-      '<div class="rb-grid rb-seminar">' +
-        '<label class="full"><span class="lbl">Kind of seminar</span>' +
-          '<select name="sem_type" id="rbSemType">' +
-            '<option value="">Not a seminar — an ordinary room booking</option>' +
-            types.map(t => '<option value="' + esc(t.id) + '" data-asks="' + (t.asks_speaker ? '1' : '') +
-              '">' + esc(t.label) + '</option>').join('') +
-          '</select>' +
-          '<span class="field-note">Choose one and the office can put the talk on the ' +
-          'department’s Seminars page without asking you for the details again.</span></label>' +
+     "Purpose" and "Is this a seminar?" used to be two separate
+     questions that meant the same thing, and the title of the talk was then
+     asked a third time. Now the kind is chosen first and the single title
+     field renames itself: an ordinary booking is asked for the purpose,
+     a seminar is asked for the title of the talk. Whatever is typed there is
+     what appears on the department calendar AND on the Seminars page.
 
-        '<div class="full rb-sem-fields" id="rbSemFields" hidden>' +
-          '<label class="full"><span class="lbl">Title of the talk <b class="req">*</b></span>' +
-            '<input name="talk_title" maxlength="200" placeholder="Lattice-based signatures after NIST">' +
-            '<span class="field-note">The title as it should be announced. It may differ from what ' +
-            'you wrote above for the room.</span></label>' +
-
-          '<div class="rb-grid rb-sem-speaker" id="rbSemSpeaker" hidden>' +
-            '<label><span class="lbl">Speaker <b class="req">*</b></span>' +
-              '<input name="speaker" maxlength="140"></label>' +
-            '<label><span class="lbl">Affiliation</span>' +
-              '<input name="speaker_affil" maxlength="200" placeholder="Institute or university"></label>' +
-          '</div>' +
-          '<p class="field-note rb-sem-own" id="rbSemOwn" hidden>You are the speaker, and your ' +
-            'affiliation is this department — so neither is asked for.</p>' +
-
-          '<label class="full"><span class="lbl">Abstract</span>' +
-            '<textarea name="abstract" rows="5" maxlength="4000" placeholder="A paragraph or two. It is shown on the Seminars page."></textarea>' +
-            '<span class="field-note">Optional, but a talk with an abstract is the one people come to.</span></label>' +
-        '</div>' +
-      '</div>';
-  }
-
-  /* Show the talk fields only once a kind is chosen, and the speaker fields
-     only for the kinds where the speaker is not the person booking. */
+     The speaker is asked only for the three kinds where it is not the person
+     booking -- a scholar's own milestone fills it in on the server. */
   function wireSeminar(f){
     const sel = $('#rbSemType');
     if (!sel) return;
     const fields = $('#rbSemFields'), speaker = $('#rbSemSpeaker'), own = $('#rbSemOwn');
+    const lbl = $('#rbTitleLbl'), note = $('#rbTitleNote'), title = $('#rbTitle');
     const sync = () => {
       const opt = sel.options[sel.selectedIndex];
       const chosen = !!sel.value;
@@ -208,9 +174,16 @@
       fields.hidden = !chosen;
       speaker.hidden = !asks;
       own.hidden = !(chosen && !asks);
-      // required only while visible, so an ordinary booking is never blocked
-      if (f.talk_title) f.talk_title.required = chosen;
       if (f.speaker) f.speaker.required = asks;
+
+      lbl.innerHTML = (chosen ? 'Title of the talk' : 'Purpose') +
+                      ' <b class="req">*</b>';
+      title.placeholder = chosen
+        ? 'Lattice-based signatures after NIST'
+        : 'Group meeting, MA20101 extra class, viva';
+      note.textContent = chosen
+        ? 'Announced under this title on the Seminars page, and shown on the department calendar.'
+        : 'This is what appears on the department calendar.';
     };
     sel.addEventListener('change', sync);
     sync();
@@ -266,8 +239,42 @@
             'This person is copied in on the e-mails.</span></label>' +
         '</div>' +
 
-        '<h3>3 &nbsp;When, and what for</h3>' +
+        '<h3>3 &nbsp;What it is for, and when</h3>' +
         '<div class="rb-grid">' +
+
+          /* The kind of booking is asked FIRST, because it decides what the
+             rest of this section asks for. It used to be a separate section 4,
+             which meant somebody typed "Seminar: ..." here, chose the kind of
+             seminar there, and then typed the title of the talk a third time.
+             One question now, at the top, and the title field below renames
+             itself to match the answer. */
+          '<label class="full"><span class="lbl">What is this booking for? <b class="req">*</b></span>' +
+            '<select name="sem_type" id="rbSemType">' +
+              '<option value="">An ordinary room booking \u2014 a class, a meeting, an exam</option>' +
+              (CFG.seminar_types || []).map(t => '<option value="' + esc(t.id) + '" data-asks="' +
+                (t.asks_speaker ? '1' : '') + '">' + esc(t.label) + '</option>').join('') +
+            '</select>' +
+            '<span class="field-note" id="rbKindNote">Choosing a kind of seminar lets the office put the ' +
+            'talk on the department\u2019s Seminars page without asking you for the details again.</span></label>' +
+
+          '<label class="full"><span class="lbl" id="rbTitleLbl">Purpose <b class="req">*</b></span>' +
+            '<input name="title" required maxlength="200" id="rbTitle" placeholder="Group meeting, MA20101 extra class, viva">' +
+            '<span class="field-note" id="rbTitleNote">This is what appears on the department calendar.</span></label>' +
+
+          '<div class="full rb-sem-fields" id="rbSemFields" hidden>' +
+            '<div class="rb-grid rb-sem-speaker" id="rbSemSpeaker" hidden>' +
+              '<label><span class="lbl">Speaker <b class="req">*</b></span>' +
+                '<input name="speaker" maxlength="140"></label>' +
+              '<label><span class="lbl">Affiliation</span>' +
+                '<input name="speaker_affil" maxlength="200" placeholder="Institute or university"></label>' +
+            '</div>' +
+            '<p class="field-note rb-sem-own" id="rbSemOwn" hidden>You are the speaker, and your ' +
+              'affiliation is this department \u2014 so neither is asked for.</p>' +
+            '<label class="full"><span class="lbl">Abstract</span>' +
+              '<textarea name="abstract" rows="5" maxlength="4000" placeholder="A paragraph or two. It is shown on the Seminars page."></textarea>' +
+              '<span class="field-note">Optional, but a talk with an abstract is the one people come to.</span></label>' +
+          '</div>' +
+
           '<label><span class="lbl">Date <b class="req">*</b></span><input type="date" name="date" required ' +
             'min="' + esc(CFG.today) + '" max="' + esc(addDays(CFG.today, CFG.max_days_ahead)) + '" value="' + esc(SEL.date) + '"></label>' +
           '<label><span class="lbl">From <b class="req">*</b></span><input type="time" name="start" required value="10:00"></label>' +
@@ -275,17 +282,12 @@
           '<label><span class="lbl">People expected</span><input type="number" name="attendees" min="0" step="1"></label>' +
           '<label class="rb-spacer"><span class="lbl">&nbsp;</span><span class="field-note">Rooms can be booked between ' +
             esc(CFG.day_start) + ' and ' + esc(CFG.day_end) + '. Pick a free slot above and these fill in for you.</span></label>' +
-          '<label class="full"><span class="lbl">What is the room for? <b class="req">*</b></span>' +
-            '<input name="title" required maxlength="160" placeholder="Seminar: Lattice-based cryptography">' +
-            '<span class="field-note">This is what appears on the department calendar.</span></label>' +
           '<label class="full"><span class="lbl">Anything the office should know</span>' +
             '<textarea name="purpose" rows="3" maxlength="2000"></textarea></label>' +
           '<label class="full"><span class="lbl">What you need in the room</span>' +
             '<input name="needs" maxlength="400" placeholder="Projector, microphone, extra chairs"></label>' +
           '<label class="check"><input type="checkbox" name="outside"> An outside organisation or visitor group is involved</label>' +
         '</div>' +
-
-        seminarBlock() +
 
         '<div class="rb-actions"><button class="btn btn-maroon" type="submit">Send me a code</button></div>' +
       '</form>');
@@ -430,7 +432,7 @@
       if (help) help.innerHTML =
         '<strong>Booking over the counter.</strong> While online booking is off, the department ' +
         'office takes requests directly. Take the room, the date and the time you want from the ' +
-        'calendar above, along with what the room is for and roughly how many people are coming. ' +
+        'calendar above, along with the purpose and roughly how many people are coming. ' +
         'Seminar halls still need the approval of the Head of the Department, so allow for that.' +
         '<br><br>Bookings already confirmed are not affected, and the link in your confirmation ' +
         'e-mail still works if you need to give a room back.' +
@@ -448,7 +450,8 @@
       // the seminar half, only when a kind was chosen
       if (f.sem_type && f.sem_type.value){
         body.sem_type = f.sem_type.value;
-        body.talk_title = f.talk_title.value.trim();
+        // the one title field is both the booking line and the talk title
+        body.talk_title = body.title;
         body.abstract = f.abstract.value.trim();
         body.speaker = f.speaker.value.trim();
         body.speaker_affil = f.speaker_affil.value.trim();
@@ -458,7 +461,7 @@
         }
       }
       for (const [k, label] of [['name', 'your name'], ['email', 'your e-mail address'],
-                                ['phone', 'a phone number'], ['date', 'a date'], ['title', 'what the room is for']]){
+                                ['phone', 'a phone number'], ['date', 'a date'], ['title', f.sem_type && f.sem_type.value ? 'the title of the talk' : 'the purpose']]){
         if (!body[k]){ say('Please give ' + label + '.', 'warn'); return; }
       }
       const btn = ev.target.querySelector('button[type=submit]');

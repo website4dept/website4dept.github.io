@@ -4,6 +4,52 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 30 November 2026 (evening) — One question, not two
+
+You spotted that **"Purpose"** and **"Is this a seminar?"** were
+the same question asked twice — and the title of the talk made it three times.
+
+### Now
+
+Section 3 opens with **"What is this booking for?"**, before the date and before
+anything else. The single title field below renames itself to match:
+
+| Answer | The title field asks |
+|---|---|
+| An ordinary room booking — a class, a meeting, an exam | *Purpose* |
+| Any of the eleven kinds of seminar | *Title of the talk* |
+
+Section 4 is gone. What was typed in three places is typed once, and sent as both
+the booking line and the talk title, so the department calendar and the Seminars
+page can never disagree.
+
+The speaker and affiliation still appear only for the three kinds where the
+speaker is not the person booking; a scholar's own milestone says so in a line
+instead of showing empty boxes.
+
+### A gap this turned up
+
+The portal's own **Book a room** form never asked about seminars at all — so a
+Weekly Departmental Talk booked by a professor from inside the portal could never
+reach the Seminars page. It now asks the same single question, the same way.
+`api_config` was missing `seminar_types`; added.
+
+### Which file does what
+
+| File | What changed |
+|---|---|
+| `room-booking.js` | section 3 rebuilt, section 4 removed, one title field that renames itself |
+| `portal/bookings.js` | the same question on the portal's booking form |
+| `backend/bookings.py` | `seminar_types` added to `api_config` |
+| `style.css`, `portal/portal.css` | the seminar fields inside section 3 |
+
+The field is now labelled simply **Purpose**, on both forms. It matches the
+column heading already used in *My requests* and in the office queue.
+
+Everything is linked **`?v=46`**. 445 checks still pass.
+
+---
+
 ## 30 November 2026 (later) — Dashboards and a schedule calendar
 
 ### A dashboard for each login
@@ -41,7 +87,7 @@ and the admin see the names.
 | `portal/portal.js` | every role now lands on the dashboard; the admin's old Overview is still there as **Full overview** |
 | `portal/portal.css` | the tiles, the compact list, the calendar grid, and the phone layout for all three |
 
-Everything is linked **`?v=44`**.
+Everything is linked **`?v=46`**.
 
 ### Two bugs found while building it
 
@@ -141,7 +187,7 @@ The milestone's talk title moves into the description, along with the
 | `style.css`, `portal/portal.css` | the seminar block, the page, the tag in Today |
 | every page's menu | **Seminars** added beside News & Events |
 
-Everything is linked **`?v=44`**.
+Everything is linked **`?v=46`**.
 
 ### Checked
 
@@ -192,7 +238,7 @@ catches images added later as well. The CSP was not weakened to fix this.
 ### Files changed
 
 `portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
-No backend change. Everything is linked **`?v=44`**.
+No backend change. Everything is linked **`?v=46`**.
 
 ### Checked
 
@@ -224,7 +270,7 @@ again to reopen. Nobody else can move it.
 | `backend/test_bookings.py` | 28 new checks. |
 | `BOOKINGS.md` | New sections **8e** and **8f**. |
 
-Everything is linked `?v=44`. Nothing else on the website changed.
+Everything is linked `?v=46`. Nothing else on the website changed.
 
 ### The message
 
@@ -390,7 +436,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=44` |
+| all 17 HTML files | `?v=46` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.

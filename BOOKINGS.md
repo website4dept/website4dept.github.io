@@ -563,6 +563,28 @@ the person booking, and the affiliation is this department. The server fills bot
 in (`HOME_AFFILIATION`). The three talks do ask, because the speaker may be
 visiting from anywhere. The title of the talk is required for all eleven.
 
+### One question, asked first
+
+The booking form asks **"What is this booking for?"** at the top of section 3,
+before the date and before the title. The answer renames the single title field
+underneath:
+
+| Answer | The title field asks | Also asked |
+|---|---|---|
+| An ordinary room booking | *Purpose* | nothing more |
+| One of the eight scholar milestones | *Title of the talk* | abstract (speaker filled in by the server) |
+| Weekly Departmental Talk, Special Talk, Other | *Title of the talk* | speaker, affiliation, abstract |
+
+This used to be two questions and three title boxes: people typed
+"Seminar: ..." into the purpose box, chose the kind of seminar in a
+separate section 4, and then typed the title of the talk a third time. There is
+now **one** title, sent as both `title` and `talk_title`, so the department
+calendar and the Seminars page always agree.
+
+Both forms ask it: the public page (`room-booking.js`) and the portal's own
+**Book a room** (`portal/bookings.js`). The list of kinds reaches them through
+`seminar_types` on `/api/bookings/open/config` and `/api/bookings/config`.
+
 ### What it adds to a booking
 
 Five columns: `sem_type`, `talk_title`, `abstract`, `speaker`, `speaker_affil`.
