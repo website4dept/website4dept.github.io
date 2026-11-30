@@ -1299,6 +1299,8 @@ h1,h2,h3,h4{font-weight:700}
 .rb-grid .lbl{display:block;line-height:1.35}
 .rb-grid .req{color:var(--maroon);font-weight:800}
 .rb-grid label.full{grid-column:1/-1}
+/* any direct child may span the row, not only a label */
+.rb-grid > .full{grid-column:1/-1}
 .rb-grid label.check{grid-column:1/-1;flex-direction:row;align-items:center;gap:10px;font-weight:600}
 /* a tick box must not stretch like a text field */
 .rb-grid label.check input[type=checkbox]{width:auto;flex:0 0 auto;min-width:18px;height:18px;margin:0}
@@ -1374,6 +1376,19 @@ h1,h2,h3,h4{font-weight:700}
 /* a free slot shown while online booking is switched off: nothing to click */
 .rb-gap.is-flat{display:inline-block;border-color:#b9c6cc;color:#44555d;background:#f4f7f8;cursor:default}
 
+/* The "is this a seminar?" part of the booking form. Set apart from the rest
+   so it reads as an optional extra rather than more compulsory fields. */
+.rb-seminar{background:#fbfaf7;border:1px solid #e6e2d8;padding:16px 16px 6px;border-radius:2px}
+/* .rb-sem-fields sits inside .rb-grid, so its own children are not grid items
+   and do not inherit the "full" span. They are laid out here instead. */
+.rb-sem-fields{border-top:1px dashed #ddd8cc;margin-top:4px;padding-top:14px;display:block}
+.rb-sem-fields > label{display:block;width:100%;margin-bottom:14px}
+.rb-sem-fields input,.rb-sem-fields textarea,.rb-sem-fields select{width:100%}
+.rb-sem-speaker label{margin-bottom:14px}
+.rb-sem-speaker{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding:0;margin:0}
+@media(max-width:640px){.rb-sem-speaker{grid-template-columns:1fr}}
+.rb-sem-own{margin:0 0 12px;padding:9px 12px;background:#fff;border-left:3px solid #c8bfa6;color:#6a6355}
+
 /* =====================================================================
    The red notice on the booking page
    =====================================================================
@@ -1448,4 +1463,83 @@ h1,h2,h3,h4{font-weight:700}
   .form-main strong{font-size:15.5px}
   .form-get{grid-column:1/-1;grid-row:2;margin:11px 0 0;width:100%;text-align:center}
   .forms-count{width:100%}
+}
+
+/* =====================================================================
+   Seminars & Talks
+   =====================================================================
+   The page is drawn by seminars.js from notices-data.js. Every talk began
+   life as a room booking, so nothing here is typed twice.
+   ===================================================================== */
+.sem-tools{display:flex;gap:11px;flex-wrap:wrap;margin-top:20px}
+.sem-subnote{margin:11px 0 0;font-size:13px;color:var(--muted);max-width:60ch}
+
+.sem-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding-bottom:20px;
+  border-bottom:1px solid var(--line)}
+.sem-chip{border:1px solid #d9dde0;background:#fff;color:#44555d;font:600 13px/1 inherit;
+  padding:8px 13px;cursor:pointer;border-radius:2px;display:inline-flex;align-items:center;gap:7px}
+.sem-chip span{font-size:11px;color:#8a949a;background:#f1f3f5;padding:2px 6px;border-radius:2px}
+.sem-chip:hover{border-color:var(--maroon);color:var(--maroon)}
+.sem-chip.is-on{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.sem-chip.is-on span{background:rgba(255,255,255,.2);color:#fff}
+
+.sem-heading{font-size:15px;letter-spacing:.8px;text-transform:uppercase;color:var(--maroon);
+  margin:32px 0 16px}
+.sem-heading:first-of-type{margin-top:0}
+.sem-list{display:flex;flex-direction:column;gap:14px}
+.sem-none{color:var(--muted);padding:10px 0 20px}
+
+.sem-card{display:flex;gap:20px;border:1px solid var(--line);border-left:4px solid var(--maroon);
+  background:#fff;padding:18px 20px}
+.sem-card.is-past{border-left-color:#c3c9cd;background:#fcfcfd}
+
+/* the date block down the left */
+.sem-date{flex:0 0 62px;text-align:center;border-right:1px solid var(--line);padding-right:16px}
+.sem-dd{display:block;font:700 27px/1 "Source Serif 4",Georgia,serif;color:var(--maroon)}
+.sem-mm{display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+  color:#44555d;margin-top:3px}
+.sem-yy{display:block;font-size:11px;color:#8a949a;margin-top:2px}
+.sem-card.is-past .sem-dd{color:#6b767c}
+
+.sem-body{flex:1 1 auto;min-width:0}
+.sem-tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:1px;
+  text-transform:uppercase;color:#8a5a12;background:#fdf6e8;border:1px solid #eedfc0;
+  padding:3px 8px;margin-bottom:8px}
+.sem-tag.is-milestone{color:#2f5d7c;background:#eef4f8;border-color:#cfdee8}
+.sem-title{font:700 18px/1.35 "Source Serif 4",Georgia,serif;color:var(--ink);margin:0 0 5px}
+.sem-who{margin:0 0 7px;font-size:14px;font-weight:600;color:var(--maroon)}
+.sem-meta{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;font-size:13px;color:var(--muted)}
+.sem-meta span{display:inline-block}
+
+.sem-abstract{margin-top:11px;border-top:1px dashed var(--line);padding-top:9px}
+.sem-abstract summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--maroon);
+  list-style:none}
+.sem-abstract summary::-webkit-details-marker{display:none}
+.sem-abstract summary::before{content:"\25B8";display:inline-block;margin-right:6px}
+.sem-abstract[open] summary::before{content:"\25BE"}
+.sem-abstract p{margin:9px 0 0;font-size:14px;line-height:1.65;color:#3d4a4f}
+
+.sem-add{margin-top:13px;border:1px solid #d9dde0;background:#fff;color:#44555d;
+  font:600 12.5px/1 inherit;padding:8px 13px;cursor:pointer;border-radius:2px}
+.sem-add:hover{border-color:var(--maroon);color:var(--maroon)}
+
+.sem-archive{display:flex;flex-direction:column;gap:10px}
+.sem-year{border:1px solid var(--line);background:#fff}
+.sem-year > summary{cursor:pointer;padding:13px 18px;font-weight:700;color:var(--ink);
+  font-size:15px;list-style:none;display:flex;align-items:center;gap:10px}
+.sem-year > summary::-webkit-details-marker{display:none}
+.sem-year > summary::before{content:"\25B8";color:var(--maroon)}
+.sem-year[open] > summary::before{content:"\25BE"}
+.sem-year > summary span{font-size:11.5px;color:#8a949a;background:#f1f3f5;padding:2px 7px}
+.sem-year .sem-list{padding:0 14px 16px}
+.sem-year .sem-card{border-left-width:3px}
+
+@media(max-width:640px){
+  .sem-card{flex-direction:column;gap:12px;padding:16px}
+  .sem-date{display:flex;align-items:baseline;gap:7px;flex:none;text-align:left;
+    border-right:0;border-bottom:1px solid var(--line);padding:0 0 10px}
+  .sem-dd{font-size:21px}
+  .sem-mm,.sem-yy{margin-top:0}
+  .sem-title{font-size:16.5px}
+  .sem-tools .btn{width:100%}
 }

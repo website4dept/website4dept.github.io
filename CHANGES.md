@@ -4,6 +4,97 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 30 November 2026 — Seminars
+
+The eleven kinds of seminar, asked for on the booking form, published in one
+click, with a calendar people can subscribe to.
+
+### How it works now
+
+1. Somebody books the seminar hall and chooses **Kind of seminar** on the form.
+2. They give the **title of the talk**, and an **abstract** if they have one.
+   For a Weekly Departmental Talk, a Special Talk or an Other Seminar they also
+   give the **speaker** and **affiliation**. For the eight scholar milestones
+   they do not: the speaker is them, in this department, and the server fills
+   both in.
+3. The office confirms the booking as usual.
+4. On **Today**, the button now reads **Publish seminar** and asks for nothing.
+5. The talk appears on the new **Seminars** page and on the Notice Board.
+
+Nothing is typed twice, and the office no longer has to chase the host for a
+speaker name after the fact.
+
+### The eleven kinds
+
+Self Study · Registration · Enhancement · Presentation · Extension I · II · III ·
+IV · Weekly Departmental Talk · Special Talk · Other.
+
+To add, remove or rename one, edit **both** `SEMINAR_TYPES` in
+`backend/bookings.py` and `TYPES` in `seminars.js`. They must match.
+
+### The new page
+
+`seminars.html` — upcoming talks, an archive grouped by year, a filter by kind,
+and two calendar buttons. It reads `notices-data.js`, so it works on the GitHub
+copy exactly as on the server. **Seminars** now sits beside News & Events in the
+main menu of every page.
+
+### The calendar
+
+| Button | What it does | On GitHub Pages |
+|---|---|---|
+| Subscribe to the calendar | every future seminar appears in the person's own calendar by itself | hides itself — needs the server |
+| Download upcoming (.ics) | the talks announced today | works |
+| Add to calendar, per talk | one talk | works |
+
+Times are written in UTC (Indian time minus 5:30), which every calendar app
+reads the same way.
+
+### The expiry bug, fixed
+
+Published seminars used to **vanish the day after the talk** instead of moving
+into the archive: the notice's `expires` was set to the date of the talk, and the
+Past events list is built from the live list, so an expired talk was gone from
+both. No expiry is set any more. Every seminar published from now on stays in the
+archive.
+
+### What a scholar's milestone looks like in a calendar
+
+Asked during the build, and the first answer was wrong: the entry was titled with
+the thesis topic alone, so three Registration Seminars in a week were three
+unlabelled paper titles. Now:
+
+| | The calendar entry reads |
+|---|---|
+| Scholar milestone | `Registration Seminar — Rahul Bera` |
+| Talk | `Lattices after NIST — A Visitor` |
+
+The milestone's talk title moves into the description, along with the
+**supervisor**; a talk names a **host** instead. Fixed in `event_summary()` /
+`event_description()` in `backend/server.py` and mirrored in `seminars.js`.
+
+### Which file does what
+
+| File | What changed |
+|---|---|
+| `backend/bookings.py` | `SEMINAR_TYPES`, five new columns, `read_seminar()`, publishing reads the booking |
+| `backend/server.py` | the `.ics` writer and two feed endpoints; `sem_type`, `start`, `end`, `host` allowed on a notice |
+| `room-booking.js` | the "Is this a seminar?" block, shown only when a kind is chosen |
+| `seminars.html` / `seminars.js` | **new** — the page and its renderer |
+| `portal/bookings.js` | **Publish seminar** with nothing to type |
+| `style.css`, `portal/portal.css` | the seminar block, the page, the tag in Today |
+| every page's menu | **Seminars** added beside News & Events |
+
+Everything is linked **`?v=43`**.
+
+### Checked
+
+417 checks pass — **35 new**, covering all eleven kinds, the refusals, the
+scholar's speaker being filled in automatically, publishing with an empty body,
+the expiry fix, and the calendar file (UTC conversion, escaping, line folding).
+
+---
+
 ## 29 November 2026 — Phone and tablet, and a bug the CSP had hidden
 
 You asked me to make sure everything shows on the other views. Screenshots were
@@ -45,7 +136,7 @@ catches images added later as well. The CSP was not weakened to fix this.
 ### Files changed
 
 `portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
-No backend change. Everything is linked **`?v=41`**.
+No backend change. Everything is linked **`?v=43`**.
 
 ### Checked
 
@@ -77,7 +168,7 @@ again to reopen. Nobody else can move it.
 | `backend/test_bookings.py` | 28 new checks. |
 | `BOOKINGS.md` | New sections **8e** and **8f**. |
 
-Everything is linked `?v=41`. Nothing else on the website changed.
+Everything is linked `?v=43`. Nothing else on the website changed.
 
 ### The message
 
@@ -243,7 +334,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=41` |
+| all 17 HTML files | `?v=43` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.

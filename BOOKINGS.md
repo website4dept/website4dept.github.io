@@ -535,6 +535,103 @@ The notice lives in one function, `notice()` in `room-booking.js`, with the sent
 itself in the constant `SORRY`. The backend sends back the identical wording, which
 is what lets the page recognise its own message. **Change one and change the other.**
 
+## 8g. Seminars
+
+A booking can also be a seminar. The point of doing it this way is that nobody
+types the same thing twice: the person booking the hall already knows the title
+and who is speaking, so they are asked **at the moment of booking**, and the
+office publishes with one click and nothing to type.
+
+### The eleven kinds
+
+Set in `SEMINAR_TYPES` in `backend/bookings.py`, and mirrored in the `TYPES` list
+in `seminars.js`. **Change one and change the other.**
+
+| Kind | Group | Asks who is speaking? |
+|---|---|---|
+| Self Study Seminar | scholar | no |
+| Registration Seminar | scholar | no |
+| Enhancement Seminar | scholar | no |
+| Presentation Seminar | scholar | no |
+| Extension I, II, III, IV | scholar | no |
+| Weekly Departmental Talk | talk | **yes** |
+| Special Talk | talk | **yes** |
+| Other Seminar | talk | **yes** |
+
+The eight scholar milestones do not ask for a speaker because the speaker *is*
+the person booking, and the affiliation is this department. The server fills both
+in (`HOME_AFFILIATION`). The three talks do ask, because the speaker may be
+visiting from anywhere. The title of the talk is required for all eleven.
+
+### What it adds to a booking
+
+Five columns: `sem_type`, `talk_title`, `abstract`, `speaker`, `speaker_affil`.
+An ordinary booking leaves `sem_type` empty and nothing else changes — the
+seminar block on the form is optional and starts closed.
+
+### Publishing
+
+Office or Head, on **Today**, once the booking is confirmed. For a seminar the
+button reads **Publish seminar** and asks for nothing. `api_publish_notice` reads
+the booking, and the office can still correct any field afterwards in Notices.
+
+The published notice carries `sem_type`, `start`, `end` and `host` on top of the
+usual event fields, and links to `seminars.html`.
+
+### The Seminars page
+
+`seminars.html` is drawn by `seminars.js` from `notices-data.js`. It shows
+upcoming talks, an archive grouped by year, and a filter by kind. A seminar is
+simply an event notice with a `sem_type`, so no second data pipeline exists and
+the page works on the GitHub copy exactly as it does on the server.
+
+### The calendar
+
+Two routes, because the site runs in two places:
+
+| | Where it comes from | Works on GitHub Pages? |
+|---|---|---|
+| **Subscribe to the calendar** | `/api/seminars.ics` on the department server | No — the button hides itself when the server does not answer |
+| **Download upcoming (.ics)** and **Add to calendar** | built in the browser from the same notice data | Yes |
+
+Times are written in **UTC**, converted from Indian time by a fixed 5 hours 30
+minutes. The alternative, `TZID=Asia/Kolkata`, needs a `VTIMEZONE` block that some
+calendar apps still read badly; India has no daylight saving, so the arithmetic is
+a constant and UTC is understood everywhere. Lines are folded at 73 octets as
+RFC 5545 requires, and commas, semicolons and newlines are escaped.
+
+### How a seminar is titled in a calendar
+
+A calendar app shows one line and often cuts it short, and a milestone and a talk
+want opposite things on that line.
+
+| | Calendar entry | Description |
+|---|---|---|
+| **Scholar milestone** | `Registration Seminar — Rahul Bera` | Talk: *(the title)* / Scholar / **Supervisor** / abstract |
+| **Talk** | `Lattices after NIST — A Visitor` | Speaker / **Host** / abstract |
+
+For a milestone the department tells one Registration Seminar from another by the
+**name**, not the thesis topic — and the topic rarely survives a week view anyway,
+so it moves into the description. For a talk the title is the reason anybody
+comes, so it leads.
+
+`sem_group` on the notice (`scholar` or `talk`) decides which. Notices published
+before that field existed fall back to the `MILESTONE_TYPES` list.
+
+The rules live in `event_summary()` and `event_description()` in
+`backend/server.py`, and are repeated as `summaryOf()` and `describe()` in
+`seminars.js` because the browser builds the same file when there is no server.
+**Change one and change the other** — a test compares them.
+
+### The expiry bug this fixed
+
+Publishing used to set the notice's `expires` to the date of the talk. In
+`notices.js`, `live` drops anything already expired and the **Past events** list
+is built *from* `live` — so the morning after a seminar it fell out of `live`, and
+because `past` comes from `live` it never reached the archive either. It simply
+vanished. `api_publish_notice` now sets no expiry at all; the upcoming/past split
+is done on the date itself and needs none.
+
 ## 9. Not in stage 1
 
 These were agreed for later stages:

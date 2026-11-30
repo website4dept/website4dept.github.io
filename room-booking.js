@@ -151,6 +151,71 @@
   /* ---------------- the page ---------------- */
   let SEL = {room: null, month: null, date: null, data: null};
 
+  /* ---------------- is this booking a seminar? ----------------
+     Asked here, at the moment of booking, rather than chased out of the host
+     afterwards: whoever is booking the hall already knows the title and who is
+     speaking. The office then publishes it with one tick and nothing to type.
+
+     The eight scholar milestones do not ask who is speaking -- it is the person
+     booking, in this department -- so those fields stay hidden and the server
+     fills them in. The three talks do ask, because the speaker may be visiting. */
+  function seminarBlock(){
+    const types = CFG.seminar_types || [];
+    if (!types.length) return '';
+    return '<h3>4 &nbsp;Is this a seminar?</h3>' +
+      '<div class="rb-grid rb-seminar">' +
+        '<label class="full"><span class="lbl">Kind of seminar</span>' +
+          '<select name="sem_type" id="rbSemType">' +
+            '<option value="">Not a seminar — an ordinary room booking</option>' +
+            types.map(t => '<option value="' + esc(t.id) + '" data-asks="' + (t.asks_speaker ? '1' : '') +
+              '">' + esc(t.label) + '</option>').join('') +
+          '</select>' +
+          '<span class="field-note">Choose one and the office can put the talk on the ' +
+          'department’s Seminars page without asking you for the details again.</span></label>' +
+
+        '<div class="full rb-sem-fields" id="rbSemFields" hidden>' +
+          '<label class="full"><span class="lbl">Title of the talk <b class="req">*</b></span>' +
+            '<input name="talk_title" maxlength="200" placeholder="Lattice-based signatures after NIST">' +
+            '<span class="field-note">The title as it should be announced. It may differ from what ' +
+            'you wrote above for the room.</span></label>' +
+
+          '<div class="rb-grid rb-sem-speaker" id="rbSemSpeaker" hidden>' +
+            '<label><span class="lbl">Speaker <b class="req">*</b></span>' +
+              '<input name="speaker" maxlength="140"></label>' +
+            '<label><span class="lbl">Affiliation</span>' +
+              '<input name="speaker_affil" maxlength="200" placeholder="Institute or university"></label>' +
+          '</div>' +
+          '<p class="field-note rb-sem-own" id="rbSemOwn" hidden>You are the speaker, and your ' +
+            'affiliation is this department — so neither is asked for.</p>' +
+
+          '<label class="full"><span class="lbl">Abstract</span>' +
+            '<textarea name="abstract" rows="5" maxlength="4000" placeholder="A paragraph or two. It is shown on the Seminars page."></textarea>' +
+            '<span class="field-note">Optional, but a talk with an abstract is the one people come to.</span></label>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* Show the talk fields only once a kind is chosen, and the speaker fields
+     only for the kinds where the speaker is not the person booking. */
+  function wireSeminar(f){
+    const sel = $('#rbSemType');
+    if (!sel) return;
+    const fields = $('#rbSemFields'), speaker = $('#rbSemSpeaker'), own = $('#rbSemOwn');
+    const sync = () => {
+      const opt = sel.options[sel.selectedIndex];
+      const chosen = !!sel.value;
+      const asks = chosen && opt && opt.dataset.asks === '1';
+      fields.hidden = !chosen;
+      speaker.hidden = !asks;
+      own.hidden = !(chosen && !asks);
+      // required only while visible, so an ordinary booking is never blocked
+      if (f.talk_title) f.talk_title.required = chosen;
+      if (f.speaker) f.speaker.required = asks;
+    };
+    sel.addEventListener('change', sync);
+    sync();
+  }
+
   function drawForm(){
     const rooms = CFG.rooms;
     SEL.room = SEL.room || rooms[0].id;
@@ -219,12 +284,16 @@
             '<input name="needs" maxlength="400" placeholder="Projector, microphone, extra chairs"></label>' +
           '<label class="check"><input type="checkbox" name="outside"> An outside organisation or visitor group is involved</label>' +
         '</div>' +
+
+        seminarBlock() +
+
         '<div class="rb-actions"><button class="btn btn-maroon" type="submit">Send me a code</button></div>' +
       '</form>');
 
     // null while the form is switched off, so everything that writes into a
     // field has to ask first
     const f = off ? null : $('#rbForm').elements;
+    if (f) wireSeminar(f);
 
     $('#rbRoom').addEventListener('change', e => {
       SEL.room = Number(e.target.value); SEL.data = null; roomNote(); loadMonth();
@@ -376,6 +445,18 @@
                     room_id: SEL.room, date: f.date.value, start: f.start.value, end: f.end.value,
                     title: f.title.value.trim(), purpose: f.purpose.value.trim(), needs: f.needs.value.trim(),
                     attendees: Number(f.attendees.value || 0), outside: f.outside.checked};
+      // the seminar half, only when a kind was chosen
+      if (f.sem_type && f.sem_type.value){
+        body.sem_type = f.sem_type.value;
+        body.talk_title = f.talk_title.value.trim();
+        body.abstract = f.abstract.value.trim();
+        body.speaker = f.speaker.value.trim();
+        body.speaker_affil = f.speaker_affil.value.trim();
+        if (!body.talk_title){ say('Please give the title of the talk.', 'warn'); return; }
+        if (!$('#rbSemSpeaker').hidden && !body.speaker){
+          say('Please give the name of the speaker.', 'warn'); return;
+        }
+      }
       for (const [k, label] of [['name', 'your name'], ['email', 'your e-mail address'],
                                 ['phone', 'a phone number'], ['date', 'a date'], ['title', 'what the room is for']]){
         if (!body[k]){ say('Please give ' + label + '.', 'warn'); return; }
