@@ -585,8 +585,31 @@
         '<label>From<input type="time" name="start" required value="10:00" min="' + e(cfg.day_start) + '" max="' + e(cfg.day_end) + '"></label>' +
         '<label>To<input type="time" name="end" required value="11:00" min="' + e(cfg.day_start) + '" max="' + e(cfg.day_end) + '"></label>' +
         '<label>People expected<input type="number" name="attendees" min="0" step="1" placeholder="e.g. 40"></label>' +
-        '<label class="full">What is the room for? <span class="field-note">(this is what appears on the department calendar)</span>' +
-          '<input name="title" required maxlength="160" placeholder="Seminar: Lattice-based cryptography"></label>' +
+        /* The same single question as the public form: what the booking is for,
+           asked first, with the title field renaming itself to match. Without
+           it, a talk booked from inside the portal could never reach the
+           Seminars page. */
+        '<label class="full">What is this booking for?' +
+          '<select name="sem_type" id="bkSemType">' +
+            '<option value="">An ordinary room booking \u2014 a class, a meeting, an exam</option>' +
+            (cfg.seminar_types || []).map(t => '<option value="' + e(t.id) + '" data-asks="' +
+              (t.asks_speaker ? '1' : '') + '">' + e(t.label) + '</option>').join('') +
+          '</select>' +
+          '<span class="field-note">Choose a kind of seminar and the office can publish the talk ' +
+          'to the Seminars page without asking you again.</span></label>' +
+        '<label class="full"><span id="bkTitleLbl">Purpose</span> ' +
+          '<span class="field-note" id="bkTitleNote">(this is what appears on the department calendar)</span>' +
+          '<input name="title" id="bkTitle" required maxlength="200" placeholder="Group meeting, MA20101 extra class, viva"></label>' +
+        '<div class="full bk-sem-extra" id="bkSemFields" hidden>' +
+          '<div class="pgrid" id="bkSemSpeaker" hidden>' +
+            '<label>Speaker<input name="speaker" maxlength="140"></label>' +
+            '<label>Affiliation<input name="speaker_affil" maxlength="200" placeholder="Institute or university"></label>' +
+          '</div>' +
+          '<p class="field-note" id="bkSemOwn" hidden>You are the speaker, and your affiliation is ' +
+            'this department \u2014 so neither is asked for.</p>' +
+          '<label class="full">Abstract <span class="field-note">(optional, shown on the Seminars page)</span>' +
+            '<textarea name="abstract" rows="4" maxlength="4000"></textarea></label>' +
+        '</div>' +
         '<label class="full">Anything the office should know <span class="field-note">(optional)</span>' +
           '<textarea name="purpose" rows="3" maxlength="2000" placeholder="Speaker, department, funding, special arrangements…"></textarea></label>' +
         '<label class="full">What you need in the room <span class="field-note">(optional)</span>' +
@@ -629,6 +652,26 @@
       } catch (err){ box.innerHTML = '<p class="hint">' + e(err.message) + '</p>'; }
     };
 
+    /* One question, one title field -- the same rule as the public form. */
+    const syncKind = () => {
+      const sel = $('#bkSemType');
+      if (!sel) return;
+      const opt = sel.options[sel.selectedIndex];
+      const chosen = !!sel.value, asks = chosen && opt && opt.dataset.asks === '1';
+      $('#bkSemFields').hidden = !chosen;
+      $('#bkSemSpeaker').hidden = !asks;
+      $('#bkSemOwn').hidden = !(chosen && !asks);
+      if (f.speaker) f.speaker.required = asks;
+      $('#bkTitleLbl').textContent = chosen ? 'Title of the talk' : 'Purpose';
+      $('#bkTitleNote').textContent = chosen
+        ? '(announced under this title on the Seminars page)'
+        : '(this is what appears on the department calendar)';
+      $('#bkTitle').placeholder = chosen ? 'Lattice-based signatures after NIST'
+                                         : 'Group meeting, MA20101 extra class, viva';
+    };
+    if ($('#bkSemType')) $('#bkSemType').addEventListener('change', syncKind);
+    syncKind();
+
     f.room_id.addEventListener('change', () => { showRoom(); showFree(); });
     f.date.addEventListener('change', showFree);
     showRoom(); showFree();
@@ -639,7 +682,17 @@
                     title: f.title.value.trim(), purpose: f.purpose.value.trim(), needs: f.needs.value.trim(),
                     attendees: Number(f.attendees.value || 0), outside: f.outside.checked, hide_name: f.hide_name.checked,
                     phone: f.phone ? f.phone.value.trim() : ''};
-      if (!body.title){ alertBox('Please say what the room is for.'); return; }
+      if (f.sem_type && f.sem_type.value){
+        body.sem_type = f.sem_type.value;
+        body.talk_title = body.title;            // the one title serves both
+        body.abstract = f.abstract.value.trim();
+        body.speaker = f.speaker.value.trim();
+        body.speaker_affil = f.speaker_affil.value.trim();
+        if (!body.title){ alertBox('Please give the title of the talk.'); return; }
+        if (!$('#bkSemSpeaker').hidden && !body.speaker){
+          alertBox('Please give the name of the speaker.'); return;
+        }
+      } else if (!body.title){ alertBox('Please give the purpose.'); return; }
       const btn = form.querySelector('button[type=submit]');
       busy(btn, true, 'Sending…');
       try {

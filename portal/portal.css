@@ -509,3 +509,8 @@ tr.fm-off td{background:#fbfbfb;opacity:.72}
   .mini-list li{flex-wrap:wrap;gap:6px 10px}
   .mini-tag{order:3}
 }
+
+/* the seminar fields on the portal's own booking form */
+.bk-sem-extra{border-top:1px dashed var(--line);margin-top:4px;padding-top:14px}
+.bk-sem-extra .pgrid{margin:0}
+.bk-sem-extra > .field-note{margin:0 0 14px;padding:9px 12px;background:#f6f8f9;border-left:3px solid #c9d1d6}

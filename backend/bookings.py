@@ -862,6 +862,9 @@ def api_config(req):
             "admin": u["role"] == "admin", "today": today_local(),
             "day_start": c["day_start"], "day_end": c["day_end"], "max_days_ahead": c["max_days_ahead"],
             "max_hours": c["max_hours"], "buffer_min": c["buffer_min"], "blackout": c["blackout"],
+            # the portal's own booking form asks the same "what is this for?"
+            # question as the website, so it needs the same list
+            "seminar_types": seminar_choices(),
             "auto_until": c["auto_until"]}
 
 
