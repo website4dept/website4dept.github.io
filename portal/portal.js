@@ -257,7 +257,7 @@
     else items.push(['My account']);
     items.push(['password', '🔑', 'Change password'], ['security', '🛡', 'Devices & security']);
     if (ME.role === 'admin'){
-      items.push(['Administration'], ['overview', '◧', 'Overview'], ['accounts', '👤', 'Accounts'], ['people', '☷', 'People & profiles'], ['scholars', '🎓', 'Research scholars'], ['students', '🧑‍🎓', 'Students'],
+      items.push(['Administration'], ['overview', '◧', 'Full overview'], ['accounts', '👤', 'Accounts'], ['people', '☷', 'People & profiles'], ['scholars', '🎓', 'Research scholars'], ['students', '🧑‍🎓', 'Students'],
                  ['import', '⇪', 'Import data (JSON)'], ['notices', '📌', 'Notices & events'], ['gallery', '🖼', 'Gallery'], ['email', '✉', 'Send e-mail'], ['lists', '☰', 'Mailing lists'],
                  ['activity', '⟲', 'Activity log'], ['export', '⬇', 'Export for website'], ['backup', '🗄', 'Backup & restore'],
                  ['system', '⚕', 'System health']);
@@ -281,7 +281,14 @@
   }
 
   function route(){
-    const raw = location.hash.slice(1) || (ME.role === 'admin' ? 'overview' : ME.role === 'notices' ? 'notices' : ME.role === 'people' ? 'people' : (ME.person_id && ME.can_edit_profile ? 'profile' : 'password'));
+    // Everybody lands on the dashboard when the bookings module is loaded; it
+    // is the screen that says what is waiting for this particular person. The
+    // old landing pages stay as the fallback if that module is switched off.
+    const home = VIEWS.dash ? 'dash'
+      : ME.role === 'admin' ? 'overview' : ME.role === 'notices' ? 'notices'
+      : ME.role === 'people' ? 'people'
+      : (ME.person_id && ME.can_edit_profile ? 'profile' : 'password');
+    const raw = location.hash.slice(1) || home;
     const [name, arg] = raw.split('/');
     if (dirty && !confirm('You have unsaved changes. Leave without saving?')){
       history.replaceState(null, '', '#' + (route.last || ''));

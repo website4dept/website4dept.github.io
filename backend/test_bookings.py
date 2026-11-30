@@ -846,6 +846,65 @@ check("a seminar with no speaker still gets a usable title",
       == "Self Study Seminar", server.event_summary({"tag": "Self Study Seminar",
                                                      "sem_group": "scholar", "title": "T"}))
 
+print("\n--- the dashboard: each role gets its own work ---")
+s, d = office("GET", "/api/bookings/dash")
+check("the office has a dashboard", s == 200 and d["role"] == "office", (s, d.get("role")))
+check("with its own queue", "queue" in d and "ready" in d, sorted(d))
+check("and the three desk counts",
+      all(k in d for k in ("with_office", "with_hod", "to_confirm")), sorted(d))
+check("and the state of the website's booking form", "public_booking" in d)
+
+s, d = hod("GET", "/api/bookings/dash")
+check("the Head has one", s == 200 and d["role"] == "hod", (s, d.get("role")))
+check("showing what is waiting for approval", "waiting" in d, sorted(d))
+check("and the standing-approval rooms", "auto_rooms" in d)
+check("but not the office's own queue", "queue" not in d and "ready" not in d, sorted(d))
+
+s, d = prof("GET", "/api/bookings/dash")
+check("a faculty member has one too", s == 200 and d["role"] == "member", (s, d.get("role")))
+check("showing only their own requests",
+      "mine_open" in d and "mine_next" in d, sorted(d))
+check("and none of the desk counts",
+      not any(k in d for k in ("with_office", "with_hod", "to_confirm", "queue", "waiting")),
+      sorted(d))
+
+s, d = admin("GET", "/api/bookings/dash")
+check("the admin has one", s == 200 and d["role"] == "admin", (s, d.get("role")))
+check("with the figures", "total_bookings" in d and "with_office" in d, sorted(d))
+check("but nothing to act on", "queue" not in d and "waiting" not in d, sorted(d))
+
+s, d = anon("GET", "/api/bookings/dash")
+check("a stranger gets no dashboard at all", s in (401, 403), s)
+
+print("\n--- the schedule calendar ---")
+MON = DAY[:7]
+s, d = office("GET", "/api/bookings/schedule", query="month=" + MON)
+check("the office can read the month", s == 200, s)
+check("it comes back for the month asked for", d["month"] == MON, d.get("month"))
+check("with the rooms, for the filter", len(d["rooms"]) > 0, len(d.get("rooms", [])))
+check("the office sees who asked", d["named"] is True and d["can_act"] is True, (d.get("named"), d.get("can_act")))
+check("the day of the first booking is in it", DAY in d["days"], sorted(d["days"])[:3])
+if DAY in d["days"]:
+    check("and the entry names the person", bool(d["days"][DAY][0].get("by")), d["days"][DAY][0])
+
+s, d = prof("GET", "/api/bookings/schedule", query="month=" + MON)
+check("a faculty member may see the schedule", s == 200, s)
+check("but not who asked, as on the public calendar",
+      d["named"] is False and d["can_act"] is False, (d.get("named"), d.get("can_act")))
+if DAY in d["days"]:
+    check("so no name is sent to them", not d["days"][DAY][0].get("by"), d["days"][DAY][0])
+
+s, d = hod("GET", "/api/bookings/schedule", query="month=" + MON + "&room=%d" % HALL)
+check("it can be narrowed to one room", s == 200, s)
+check("and then holds that room only",
+      all(b["room_id"] == HALL for day in d["days"].values() for b in day), d.get("days"))
+
+s, d = office("GET", "/api/bookings/schedule", query="month=December")
+check("a month that is not a month is refused", s == 400, s)
+
+s, d = anon("GET", "/api/bookings/schedule", query="month=" + MON)
+check("and a stranger sees nothing", s in (401, 403), s)
+
 print("\n--- e-mails ---")
 out = sorted(os.listdir(DATA + "/outbox")) if os.path.isdir(DATA + "/outbox") else []
 check("e-mails were produced", len(out) > 10, len(out))

@@ -2372,6 +2372,111 @@ def api_public(req):
 # ---------------------------------------------------------------------------
 # 14. Hooking into server.py
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# 12. The dashboard, and the schedule calendar
+# ---------------------------------------------------------------------------
+# Two screens that answer the two questions everybody opens the portal with:
+# "is anything waiting for me?" and "what is happening in the department?".
+# Both are role-aware -- the office, the Head, a faculty member and the admin
+# each get the numbers that belong to them, and nothing they cannot act on.
+
+
+def dash_counts():
+    """The three numbers the desk roles share, counted once."""
+    n = lambda sql, a=(): S.q1("SELECT COUNT(*) c FROM bookings WHERE " + sql, a)["c"]
+    return {
+        "with_office": n("status IN ('pending','returned')"),
+        "with_hod": n("status='forwarded'"),
+        "to_confirm": n("status='approved' AND confirmed=0"),
+    }
+
+
+def dash_list(sql, args=(), limit=6, who=False):
+    rows = S.q("SELECT * FROM bookings WHERE " + sql + " ORDER BY on_date, t_start LIMIT %d" % limit,
+               tuple(args)).fetchall()
+    return [booking_public(b, who=who) for b in rows]
+
+
+def api_dash(req):
+    """What this person should look at first.
+
+    Every role gets "today" and the week ahead, because that is the question
+    anybody walking into the department asks. What differs is the work queue:
+    the office sees what is sitting with them, the Head sees what needs
+    approving, a faculty member sees their own requests, and the admin sees the
+    department's figures with no action buttons at all.
+    """
+    u = S.require_ready_user(req)
+    day = today_local()
+    week = (S.now() + timedelta(days=7)).strftime("%Y-%m-%d")
+    # u is a sqlite3.Row: index it, never .get()
+    out = {"role": u["role"], "name": u["name"] or u["email"], "today": day,
+           "today_pretty": pretty_date(day)}
+
+    # what is on in the department today, for everybody
+    out["today_list"] = dash_list("on_date=? AND status='approved'", (day,), 12,
+                                  who=may_watch(u))
+    out["week_total"] = S.q1("SELECT COUNT(*) c FROM bookings WHERE on_date>? AND on_date<=?"
+                             " AND status='approved'", (day, week))["c"]
+
+    # the person's own requests, whoever they are
+    out["mine_open"] = dash_list("user_id=? AND status IN ('pending','returned','forwarded')",
+                                 (u["id"],), 6)
+    out["mine_next"] = dash_list("user_id=? AND status='approved' AND on_date>=?",
+                                 (u["id"], day), 6)
+
+    if may_desk(u) or u["role"] == "admin":
+        out.update(dash_counts())
+    if may_office(u):
+        out["queue"] = dash_list("status IN ('pending','returned')", (), 6, who=True)
+        out["ready"] = dash_list("status='approved' AND confirmed=0", (), 6, who=True)
+        out["public_booking"] = bool(cfg()["public_booking"])
+        out["public_booking_note"] = str(cfg()["public_booking_note"] or "")
+    if may_hod(u):
+        out["waiting"] = dash_list("status='forwarded'", (), 6, who=True)
+        out["hod_approval_off"] = bool(cfg()["hod_approval_off"])
+        out["auto_rooms"] = [r["name"] for r in
+                             S.q("SELECT name FROM rooms WHERE auto_ok=1 AND active=1").fetchall()]
+        out["public_booking"] = bool(cfg()["public_booking"])
+    if u["role"] == "admin":
+        out["total_bookings"] = S.q1("SELECT COUNT(*) c FROM bookings")["c"]
+        out["public_booking"] = bool(cfg()["public_booking"])
+    return out
+
+
+def api_schedule(req):
+    """Every booking in one month, for the calendar.
+
+    Anyone signed in may see the department's schedule -- it is the same
+    information the public booking calendar already shows. Who ASKED for a room
+    is held back from ordinary members, exactly as it is on the public page;
+    the office, the Head and the admin see the names.
+    """
+    u = S.require_ready_user(req)
+    month = str(req.query.get("month") or today_local()[:7])
+    if not re.match(r"^\d{4}-\d{2}$", month):
+        raise S.ApiError(400, "The month must look like 2026-12.")
+    room_id = req.query.get("room")
+    sql = ("SELECT * FROM bookings WHERE on_date LIKE ? "
+           "AND status IN ('approved','pending','forwarded','returned')")
+    args = [month + "-%"]
+    if room_id:
+        sql += " AND room_id=?"
+        args.append(int(room_id))
+    named = may_watch(u)
+    days = {}
+    for b in S.q(sql + " ORDER BY on_date, t_start", tuple(args)).fetchall():
+        days.setdefault(b["on_date"], []).append(booking_public(b, who=named))
+    return {"month": month,
+            "rooms": [room_public(r) for r in
+                      S.q("SELECT * FROM rooms WHERE active=1 ORDER BY sort, name").fetchall()],
+            "days": days,
+            "named": named,
+            "can_act": may_desk(u),
+            "blackout": cfg()["blackout"]}
+
+
 ROUTE_TABLE = [
     # open to everyone (the booking form on the website)
     ("GET",    r"/api/bookings/open/config",       api_open_config),
@@ -2382,6 +2487,8 @@ ROUTE_TABLE = [
     ("GET",    r"/api/bookings/open/release",      api_open_release_info),
     ("POST",   r"/api/bookings/open/release",      api_open_release),
     # signed in
+    ("GET",    r"/api/bookings/dash",          api_dash),
+    ("GET",    r"/api/bookings/schedule",      api_schedule),
     ("GET",    r"/api/bookings/config",        api_config),
     ("GET",    r"/api/bookings/availability",  api_availability),
     ("GET",    r"/api/bookings/mine",          api_mine),

@@ -136,16 +136,32 @@ TRY THE BOOKING FORM (no login needed)
   Book as yourself using:   {me}
   A six-digit code is printed in the terminal window - type it in.
 
+  Under "Is this a seminar?" pick a kind - say Special Talk - and give a
+  title, speaker and abstract. The office can then publish it to the
+  Seminars page with one click and nothing to type.
+
+WHAT HAPPENS TO A REQUEST
+  Every request goes to the OFFICE first, whatever the room.
+  The office checks it, then either confirms it (an ordinary classroom) or
+  forwards it to the Head (a seminar hall). When the Head approves, it comes
+  BACK to the office, and only the office confirming sends the booking e-mail
+  to the person who asked.
+
 LOG IN TO THE PORTAL                 http://localhost:8000/portal/login.html
   Password for all three:  {pw}
   After the password, a code appears in the terminal - type that in too.
 
     {me}
-        Admin. Everything, including Rooms & halls.
+        Admin. People, students, notices, gallery, forms, imports, exports,
+        Rooms & halls, and Booking records to READ. An admin cannot approve,
+        forward or confirm a booking - that is deliberate.
     office.demo@{dom}
-        The department office. Booking requests, Today.
+        The department office. Booking requests, Today, Booking records,
+        Forms. Confirms bookings, and owns the switch that turns the website's
+        booking form off.
     hod.demo@{dom}
-        The Head. Approvals, and the Standing approval switch.
+        The Head. Approvals, Booking requests, Today, Booking records, and the
+        Standing approval switch.
 
 ALSO ON THE REGISTER (so you can book as them)
     scholar.demo@{dom}     a research scholar

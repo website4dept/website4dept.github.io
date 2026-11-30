@@ -166,6 +166,19 @@
 
   /* ---------- small helpers ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  /* The portal's fmtDate prints a time as well, which is right for a login
+     stamp and wrong for "2026-12-09": a date with no clock in it comes out as
+     05:30 AM, the UTC midnight read in Indian time. A plain day is formatted
+     here; anything with a time in it still goes to the portal's own. */
+  const fmtDate = v => {
+    if (!v) return '\u2014';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))){
+      const p = String(v).split('-');
+      return new Date(p[0], Number(p[1]) - 1, p[2])
+        .toLocaleDateString(undefined, {day: '2-digit', month: 'short', year: 'numeric'});
+    }
+    return ready().fmtDate(v);
+  };
   const STATE_CLASS = {approved: 'st-active', pending: 'st-pending', forwarded: 'st-pending',
                        returned: 'st-pending', rejected: 'st-disabled', cancelled: 'st-disabled'};
   const chip = b => '<span class="pill-status ' +
@@ -318,6 +331,225 @@
     if (v === null) return null;
     if (required && !v.trim()){ alert('Please give a short reason — it is sent to the person who asked.'); return null; }
     return v.trim();
+  }
+
+  /* =====================================================================
+     0. Dashboard   (every role, each seeing its own work)
+     =====================================================================
+     The screen the portal opens on. It answers the two questions anybody
+     signs in with: "is anything waiting for me?" and "what is on today?".
+
+     The work queue differs by role and the API decides what to send -- the
+     office is sent what sits with them, the Head what needs approving, a
+     faculty member their own requests, the admin the figures and no buttons.
+     This view draws whatever arrived and leaves out whatever did not, so the
+     permission rules live in one place, on the server.
+     ===================================================================== */
+  function tile(n, label, href, tone){
+    const num = Number(n) || 0;
+    return '<a class="dash-tile' + (tone ? ' is-' + tone : '') + (num ? '' : ' is-zero') +
+      '" href="#' + href + '"><strong>' + num + '</strong><span>' + esc(label) + '</span></a>';
+  }
+
+  function miniRow(b, showWho){
+    return '<li><span class="mini-time">' + esc(b.start) + '</span>' +
+      '<span class="mini-main"><b>' + esc(b.title) + '</b>' +
+      (b.sem_label ? ' <span class="bk-sem">' + esc(b.sem_label) + '</span>' : '') +
+      '<small>' + esc(b.room) + (showWho && b.by ? ' &middot; ' + esc(b.by) : '') +
+      (b.date ? ' &middot; ' + fmtDate(b.date) : '') + '</small></span>' +
+      '<span class="mini-tag ' + esc(b.status) + '">' + esc(b.status_label || b.status) + '</span></li>';
+  }
+
+  function miniList(title, rows, empty, link, showWho){
+    return '<div class="card dash-card"><h3>' + esc(title) +
+      (link ? ' <a class="dash-more" href="#' + link[0] + '">' + esc(link[1]) + '</a>' : '') + '</h3>' +
+      (rows && rows.length
+        ? '<ul class="mini-list">' + rows.map(b => miniRow(b, showWho)).join('') + '</ul>'
+        : '<p class="hint">' + esc(empty) + '</p>') + '</div>';
+  }
+
+  async function viewDash(){
+    const {api, head, $} = ready();
+    const d = await api('GET', '/bookings/dash');
+    const role = d.role;
+    const hour = new Date().getHours();
+    const hello = 'Good ' + (hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening') +
+                  ', ' + esc((d.name || '').split(/[\s@]/)[0]) + '.';
+
+    let tiles = '';
+    if (role === 'office'){
+      tiles = tile(d.with_office, 'With you now', 'bkqueue', d.with_office ? 'act' : '') +
+              tile(d.to_confirm, 'Ready to confirm', 'bkqueue', d.to_confirm ? 'act' : '') +
+              tile(d.with_hod, 'Waiting on the Head', 'bkqueue') +
+              tile((d.today_list || []).length, 'On today', 'bktoday') +
+              tile(d.week_total, 'Next seven days', 'bkcalendar');
+    } else if (role === 'hod'){
+      tiles = tile((d.waiting || []).length, 'For your approval', 'bkapprovals', (d.waiting || []).length ? 'act' : '') +
+              tile(d.to_confirm, 'Approved, with the office', 'bkqueue') +
+              tile(d.with_office, 'Still with the office', 'bkqueue') +
+              tile((d.today_list || []).length, 'On today', 'bktoday') +
+              tile(d.week_total, 'Next seven days', 'bkcalendar');
+    } else if (role === 'admin'){
+      tiles = tile(d.total_bookings, 'Bookings on record', 'bkrecords') +
+              tile(d.with_office, 'With the office', 'bkrecords') +
+              tile(d.with_hod, 'With the Head', 'bkrecords') +
+              tile((d.today_list || []).length, 'On today', 'bkcalendar') +
+              tile(d.week_total, 'Next seven days', 'bkcalendar');
+    } else {
+      tiles = tile((d.mine_open || []).length, 'Your requests waiting', 'bookings',
+                   (d.mine_open || []).length ? 'act' : '') +
+              tile((d.mine_next || []).length, 'Your bookings to come', 'bookings') +
+              tile((d.today_list || []).length, 'On in the department today', 'bkcalendar') +
+              tile(d.week_total, 'Next seven days', 'bkcalendar');
+    }
+
+    let warn = '';
+    if (d.public_booking === false)
+      warn += '<div class="bk-stop"><strong>Online booking is switched off.</strong> ' +
+        'The website is asking people to contact the office instead.' +
+        (role === 'office' ? ' <a href="#bkqueue">Switch it back on</a>.' : '') + '</div>';
+    if (role === 'hod' && d.hod_approval_off)
+      warn += '<div class="bk-watch"><strong>Your approval step is switched off.</strong> ' +
+        'The office is confirming seminar halls without you. ' +
+        '<a href="#bkapprovals">Turn it back on</a>.</div>';
+    if (role === 'hod' && (d.auto_rooms || []).length)
+      warn += '<div class="bk-watch">Standing approval is on for <b>' +
+        d.auto_rooms.map(esc).join(', ') + '</b>. Requests for those are approved as the ' +
+        'office forwards them. <a href="#bkapprovals">Change</a>.</div>';
+
+    let work = '';
+    if (role === 'office'){
+      work = miniList('With you now', d.queue, 'Nothing is waiting.', ['bkqueue', 'Open the queue →'], true) +
+             miniList('Approved — ready for you to confirm', d.ready,
+                      'Nothing to confirm.', ['bkqueue', 'Open the queue →'], true);
+    } else if (role === 'hod'){
+      work = miniList('Waiting for your approval', d.waiting,
+                      'Nothing is waiting for you.', ['bkapprovals', 'Open approvals →'], true);
+    } else if (role !== 'admin'){
+      work = miniList('Your requests, still being decided', d.mine_open,
+                      'You have nothing waiting.', ['bookings', 'My bookings →']) +
+             miniList('Your bookings to come', d.mine_next,
+                      'Nothing booked yet.', ['bookings', 'Book a room →']);
+    }
+
+    $('#view').innerHTML = head('Dashboard', hello) + warn +
+      '<div class="dash-tiles">' + tiles + '</div>' + work +
+      miniList('On in the department today — ' + esc(d.today_pretty || ''),
+               d.today_list, 'Nothing is booked today.',
+               ['bkcalendar', 'Open the schedule →'], role !== 'member') +
+      (role === 'admin' ? '<div class="card dash-card" id="dashAdmin"><h3>The website</h3>' +
+        '<p class="hint">Loading…</p></div>' : '');
+
+    if (role === 'admin'){
+      api('GET', '/admin/summary').then(a => {
+        $('#dashAdmin').innerHTML = '<h3>The website</h3><div class="dash-tiles">' +
+          tile(a.people, 'People & profiles', 'people') +
+          tile(a.accounts, 'Portal accounts', 'accounts') +
+          tile(a.accounts_pending, 'Invitations open', 'accounts') +
+          tile(a.notices, 'Notices & events', 'notices') +
+          tile(a.contacts, 'Mailing-list contacts', 'lists') +
+          '</div><p class="hint"><a href="#overview">The full overview, with things to fix →</a></p>';
+      }).catch(() => { $('#dashAdmin').innerHTML = '<h3>The website</h3>' +
+          '<p class="hint"><a href="#overview">Open the overview →</a></p>'; });
+    }
+  }
+
+  /* =====================================================================
+     0b. The schedule   (a month of every room, for everybody)
+     =====================================================================
+     One grid instead of asking "is the hall free on the 14th?" room by room.
+     Ordinary members see what is booked but not who asked for it, which is
+     exactly what the public booking calendar already shows; the office, the
+     Head and the admin see the names. The server decides -- "named" in the
+     reply says which it sent.
+     ===================================================================== */
+  const SCH = {month: null, room: '', day: null};
+
+  const monthName = m => {
+    const p = String(m).split('-');
+    return ['January','February','March','April','May','June','July','August',
+            'September','October','November','December'][Number(p[1]) - 1] + ' ' + p[0];
+  };
+  const shiftMonth = (m, by) => {
+    const p = String(m).split('-');
+    return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1 + by, 1)).toISOString().slice(0, 7);
+  };
+
+  async function viewCalendar(){
+    const {api, head, $, $$} = ready();
+    SCH.month = SCH.month || new Date().toISOString().slice(0, 10).slice(0, 7);
+    const d = await api('GET', '/bookings/schedule?month=' + encodeURIComponent(SCH.month) +
+                                (SCH.room ? '&room=' + encodeURIComponent(SCH.room) : ''));
+    const today = new Date().toISOString().slice(0, 10);
+    const days = d.days || {};
+
+    // a month grid that starts on Monday
+    const yy = Number(SCH.month.slice(0, 4)), mm = Number(SCH.month.slice(5, 7));
+    const lead = (new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay() + 6) % 7;
+    const total = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<div class="cal-cell is-blank"></div>');
+    for (let n = 1; n <= total; n++){
+      const iso = SCH.month + '-' + String(n).padStart(2, '0');
+      const list = days[iso] || [];
+      const live = list.filter(b => b.status === 'approved');
+      const open = list.filter(b => b.status !== 'approved');
+      cells.push('<button type="button" class="cal-cell' +
+        (iso === today ? ' is-today' : '') + (list.length ? '' : ' is-free') +
+        '" data-day="' + iso + '">' +
+        '<span class="cal-num">' + n + '</span>' +
+        (live.length ? '<span class="cal-dot is-live">' + live.length + '</span>' : '') +
+        (open.length ? '<span class="cal-dot is-open">' + open.length + '</span>' : '') +
+        '<span class="cal-peek">' + live.slice(0, 2).map(b =>
+          '<em>' + esc(b.start) + ' ' + esc(b.title) + '</em>').join('') +
+          (live.length > 2 ? '<em>+' + (live.length - 2) + ' more</em>' : '') + '</span>' +
+        '</button>');
+    }
+    while (cells.length % 7) cells.push('<div class="cal-cell is-blank"></div>');
+
+    $('#view').innerHTML = head('Schedule',
+        'Every room, a month at a time. Select a day to see the detail.') +
+      '<div class="cal-bar">' +
+        '<button type="button" class="btn btn-light btn-sm" id="calPrev">&larr; ' +
+          esc(monthName(shiftMonth(SCH.month, -1))) + '</button>' +
+        '<strong class="cal-title">' + esc(monthName(SCH.month)) + '</strong>' +
+        '<button type="button" class="btn btn-light btn-sm" id="calNext">' +
+          esc(monthName(shiftMonth(SCH.month, 1))) + ' &rarr;</button>' +
+        '<span class="cal-spacer"></span>' +
+        '<select id="calRoom"><option value="">Every room</option>' +
+          (d.rooms || []).map(r => '<option value="' + r.id + '"' +
+            (String(SCH.room) === String(r.id) ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') +
+        '</select>' +
+        '<button type="button" class="btn btn-light btn-sm" id="calToday">Today</button>' +
+      '</div>' +
+      '<div class="cal-legend"><span><i class="is-live"></i> confirmed or approved</span>' +
+        '<span><i class="is-open"></i> still being decided</span></div>' +
+      '<div class="cal-week">' +
+        ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x => '<div class="cal-head">' + x + '</div>').join('') +
+      '</div>' +
+      '<div class="cal-grid">' + cells.join('') + '</div>' +
+      '<div id="calDay"></div>';
+
+    const paintDay = iso => {
+      SCH.day = iso;
+      const list = (days[iso] || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+      $('#calDay').innerHTML = !iso ? '' :
+        '<div class="card dash-card"><h3>' + esc(fmtDate(iso)) + '</h3>' +
+        (list.length
+          ? '<ul class="mini-list">' + list.map(b => miniRow(b, d.named)).join('') + '</ul>'
+          : '<p class="hint">Nothing booked.</p>') +
+        (d.can_act ? '<p class="hint"><a href="#bktoday/' + esc(iso) + '">Open this day in Today →</a></p>' : '') +
+        '</div>';
+      $$('.cal-cell[data-day]').forEach(c => c.classList.toggle('is-picked', c.dataset.day === iso));
+    };
+
+    $$('.cal-cell[data-day]').forEach(c => c.addEventListener('click', () => paintDay(c.dataset.day)));
+    $('#calPrev').addEventListener('click', () => { SCH.month = shiftMonth(SCH.month, -1); SCH.day = null; viewCalendar(); });
+    $('#calNext').addEventListener('click', () => { SCH.month = shiftMonth(SCH.month, 1); SCH.day = null; viewCalendar(); });
+    $('#calToday').addEventListener('click', () => { SCH.month = today.slice(0, 7); SCH.day = today; viewCalendar(); });
+    $('#calRoom').addEventListener('change', e => { SCH.room = e.target.value; viewCalendar(); });
+    if (SCH.day && SCH.day.slice(0, 7) === SCH.month) paintDay(SCH.day);
+    else if (SCH.month === today.slice(0, 7)) paintDay(today);
   }
 
   /* =====================================================================
@@ -1172,6 +1404,8 @@
      ===================================================================== */
   window.PORTAL_MODULES.push({
     views: function(VIEWS){
+      VIEWS.dash = viewDash;
+      VIEWS.bkcalendar = viewCalendar;
       VIEWS.bookings = viewBookings;
       VIEWS.bkqueue = viewQueue;
       VIEWS.bktoday = viewToday;
@@ -1180,6 +1414,9 @@
       VIEWS.bkrooms = viewRooms;
     },
     nav: function(items, me){
+      // The dashboard and the schedule go first, before "My account": they are
+      // what the portal opens on and what people come back to.
+      items.unshift(['dash', '\u25a6', 'Dashboard'], ['bkcalendar', '\ud83d\udcc6', 'Schedule']);
       items.push(['Rooms']);
       items.push(['bookings', '🏛', 'Book a room']);
       // The working screens belong to the people who work them. The admin gets
