@@ -15,7 +15,28 @@
   const SYM = ['∑', 'π', '∫', '∞', '∇'];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const photos = album => (window.DEPT_GALLERY || []).filter(p => p && p.src && String(p.album || '').toLowerCase() === album.toLowerCase());
-  const img = p => '<img src="' + esc(p.src) + '" alt="' + esc(p.title || '') + '" loading="lazy" onerror="this.parentNode.classList.add(\'is-empty\');this.remove()">';
+
+  /* ---------------------------------------------------------------
+     Missing images, without an inline onerror
+     ---------------------------------------------------------------
+     These used to carry onerror="..." in the markup. The site's
+     Content-Security-Policy is script-src 'self' with no 'unsafe-inline',
+     so the browser refused to run them and a tile whose picture is missing
+     showed a broken-image icon instead of collapsing to its placeholder.
+
+     One listener in the capture phase does the job for every image on the
+     page, including ones added later: "error" does not bubble, but it can
+     still be caught on the way down. --------------------------------- */
+  document.addEventListener('error', function (ev){
+    const img = ev.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const box = img.closest('.student-photo, .student-strip figure');
+    if (!box) return;
+    box.classList.add('is-empty');
+    img.remove();
+  }, true);
+
+  const img = p => '<img src="' + esc(p.src) + '" alt="' + esc(p.title || '') + '" loading="lazy">';
 
   const secEls = SECS.map(s => document.getElementById(s[0])).filter(Boolean);
   const hero = document.querySelector('main > .page-hero');

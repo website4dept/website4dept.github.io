@@ -632,6 +632,94 @@ check("the Head can open a record too", s == 200, s)
 s, d = prof("GET", "/api/bookings/records/%d" % B1)
 check("the faculty member cannot", s == 403, s)
 
+print("\n--- the office switch: online booking off and on ---")
+FORM_OFF = ("Online booking is not available at this moment. "
+            "Please contact the department office for offline booking.")
+
+s, d = Client()("GET", "/api/bookings/open/config")
+check("the form starts switched on", s == 200 and d["booking_on"] is True, (s, d.get("booking_on")))
+check("and says nothing about being off", d["booking_off_message"] == "", d.get("booking_off_message"))
+
+# only the office may move it
+s, d = hod("PUT", "/api/bookings/settings", {"public_booking": False})
+check("the Head cannot switch the form off", s == 403, s)
+s, d = admin("PUT", "/api/bookings/settings", {"public_booking": False})
+check("the admin cannot either", s == 403, s)
+s, d = prof("PUT", "/api/bookings/settings", {"public_booking": False})
+check("nor can a faculty member", s == 403, s)
+s, d = Client()("GET", "/api/bookings/open/config")
+check("so it is still on", d["booking_on"] is True, d.get("booking_on"))
+
+# the office switches it off, with a note
+s, d = office("PUT", "/api/bookings/settings",
+              {"public_booking": False, "public_booking_note": "Closed until 5 December."})
+check("the office can switch it off", s == 200 and d["public_booking"] is False, (s, d))
+
+s, d = Client()("GET", "/api/bookings/open/config")
+check("the public config still answers", s == 200, s)
+check("and reports the form as off", d["booking_on"] is False, d.get("booking_on"))
+check("with exactly the message the office asked for", d["booking_off_message"] == FORM_OFF,
+      d.get("booking_off_message"))
+check("and the office's own extra line", d["booking_off_note"] == "Closed until 5 December.",
+      d.get("booking_off_note"))
+check("the rooms still come back, so the calendar can be drawn", len(d["rooms"]) > 0, len(d.get("rooms", [])))
+
+# new requests stop
+s, d = Client()("POST", "/api/bookings/open/start",
+                {"name": "Somebody", "email": "prof@iitkgp.ac.in", "phone": "9000000000",
+                 "advisor_id": FACULTY, "room_id": HALL, "date": DAY, "start": "09:00",
+                 "end": "10:00", "title": "Should not get through"})
+check("a new request is refused", s == 403, s)
+check("in the same words the page shows", d.get("error") == FORM_OFF, d.get("error"))
+s, d = Client()("POST", "/api/bookings/open/confirm", {"ticket": "x", "code": "123456"})
+check("and so is sending a code back", s == 403, s)
+
+# what must keep working
+s, d = Client()("GET", "/api/bookings/open/availability", query="date=" + DAY)
+check("the availability list still works", s == 200, s)
+s, d = Client()("GET", "/api/bookings/open/month", query="room=%d&month=%s" % (HALL, DAY[:7]))
+check("the month calendar still works", s == 200, s)
+
+server.q("UPDATE bookings SET release_hash=? WHERE id=?", (server.sha256("tok-for-test"), B1))
+s, d = Client()("GET", "/api/bookings/open/release", query="t=tok-for-test")
+check("a confirmed booking can still be given back", s == 200 and d["ref"] == REF1, (s, d.get("ref")))
+
+# booking from inside the portal is untouched
+OFFDAY = (server.now() + server.timedelta(days=71)).strftime("%Y-%m-%d")
+s, d = prof("POST", "/api/bookings", {"room_id": ROOM, "date": OFFDAY, "start": "15:00",
+                                      "end": "16:00", "title": "Portal booking while the form is off"})
+check("a faculty member can still book from inside the portal", s == 200, (s, d.get("error")))
+if s == 200:
+    bid = (d.get("booking") or {}).get("id") or d.get("id")
+    if bid:
+        server.q("DELETE FROM bookings WHERE id=?", (bid,))
+
+# the queue is untouched, and every screen says so
+s, d = office("GET", "/api/bookings/queue")
+check("the office screen reports the form as off", d["public_booking"] is False, d.get("public_booking"))
+check("and carries their note", d["public_booking_note"] == "Closed until 5 December.",
+      d.get("public_booking_note"))
+s, d = hod("GET", "/api/bookings/hod")
+check("the Head's screen reports it too", d["public_booking"] is False, d.get("public_booking"))
+s, d = admin("GET", "/api/bookings/records")
+check("and the records screen, which is all the admin has", d["public_booking"] is False,
+      d.get("public_booking"))
+
+# the note has a limit
+s, d = office("PUT", "/api/bookings/settings", {"public_booking_note": "x" * 200})
+check("an over-long note is refused", s == 400, s)
+
+# back on again
+s, d = office("PUT", "/api/bookings/settings", {"public_booking": True})
+check("the office can switch it back on", s == 200 and d["public_booking"] is True, (s, d))
+s, d = Client()("GET", "/api/bookings/open/config")
+check("the form is open again", d["booking_on"] is True, d.get("booking_on"))
+check("and the old note is gone, not waiting to reappear", d["booking_off_note"] == "",
+      d.get("booking_off_note"))
+check("the setting was written down in the activity log",
+      server.q1("SELECT COUNT(*) c FROM audit WHERE action='booking.settings'"
+                " AND detail LIKE '%public_booking%'")["c"] >= 2)
+
 print("\n--- e-mails ---")
 out = sorted(os.listdir(DATA + "/outbox")) if os.path.isdir(DATA + "/outbox") else []
 check("e-mails were produced", len(out) > 10, len(out))

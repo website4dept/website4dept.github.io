@@ -1338,6 +1338,11 @@ def import_records(records, actor, ip=""):
             rep["errors"].append("Record {}: not an object".format(i))
             continue
         r = clean_value(raw)
+        # Anything beginning with an underscore is a note to whoever filled the
+        # file in ("_comment", "_note"). Drop it, so a template that still has
+        # its instructions in it imports cleanly and nothing odd reaches the
+        # website.
+        r = {k: v for k, v in r.items() if not str(k).startswith("_")}
         label = "Record {} ({})".format(i, r.get("name") or r.get("email") or "no name")
         lst = r.pop("list", None) or r.pop("mailing_list", None)
         if lst:

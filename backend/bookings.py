@@ -154,7 +154,18 @@ DEFAULTS = {
     "tz_offset_min": 330,        # India Standard Time, for working out "today"
     "blackout": [],              # [{"from":"2026-12-24","to":"2027-01-01","reason":"Institute holidays"}]
     "public_show_name": True,    # show who booked it on the public calendar
-    "public_booking": True,      # the booking form on the website, open to everyone on the register
+    # The booking form on the website, open to everyone on the register. The
+    # office turns this off when they want requests to come over the counter
+    # instead -- during an inspection week, while a hall is being repaired, or
+    # whenever the online queue has to stop for a while. Turning it off stops
+    # NEW requests only: the queue the office and the Head are already working
+    # through is untouched, the availability calendar stays visible to
+    # everybody, and the "give this room back" links in confirmation e-mails
+    # keep working, so nobody is trapped in a booking they no longer need.
+    "public_booking": True,
+    # An optional line the office may add under the red notice, e.g.
+    # "closed until 5 December". Blank means the standard notice only.
+    "public_booking_note": "",
     "code_minutes": 15,          # how long the six-digit code stays valid
     "code_max_attempts": 5,
     "max_per_hour": 5,           # most requests one person may send in an hour
@@ -1162,6 +1173,8 @@ def api_queue(req):
             "no_address": missing_addresses(), "register": register_size(),
             "office_auto_confirm": bool(cfg()["office_auto_confirm"]),
             "hod_approval_off": bool(cfg()["hod_approval_off"]),
+            "public_booking": bool(cfg()["public_booking"]),
+            "public_booking_note": str(cfg()["public_booking_note"] or ""),
             "counts": {"pending": sum(1 for b in rows if b["status"] == "pending"),
                        "forwarded": sum(1 for b in rows if b["status"] == "forwarded"),
                        "returned": sum(1 for b in rows if b["status"] == "returned"),
@@ -1441,6 +1454,8 @@ def api_hod(req):
             "rooms": [room_public(r) for r in S.q("SELECT * FROM rooms ORDER BY sort, name").fetchall()],
             "office_auto_confirm": bool(c["office_auto_confirm"]),
             "hod_approval_off": bool(c["hod_approval_off"]),
+            "public_booking": bool(c["public_booking"]),
+            "public_booking_note": str(c["public_booking_note"] or ""),
             "can_switch_off": not waiting,
             "auto_rooms": [r["id"] for r in S.q("SELECT id FROM rooms WHERE auto_ok=1").fetchall()],
             "auto_until": c["auto_until"], "max_hours": c["max_hours"], "today": today_local()}
@@ -1538,9 +1553,27 @@ def api_revoke(req, bid):
 # is sent to that address and has to be typed back in, so a request cannot be
 # made in somebody else's name.
 
+FORM_OFF = ("Online booking is not available at this moment. "
+            "Please contact the department office for offline booking.")
+
+
 def public_on():
+    """Refuse a NEW request while the office has the form switched off.
+
+    Only the two steps that actually create a booking call this: asking for
+    the code, and sending it back. The config endpoint, the availability
+    calendar and the release links deliberately do not, so that
+
+      * the page can tell the visitor WHY the form is gone, in red, instead of
+        failing with a bare 403;
+      * everybody can still see which rooms are taken;
+      * a person holding a confirmed booking can still give the room back.
+
+    The check lives here as well as in the page because hiding a form in the
+    browser stops nobody who can send an HTTP request by hand.
+    """
     if not cfg()["public_booking"]:
-        raise S.ApiError(403, "The booking form is switched off at the moment.")
+        raise S.ApiError(403, FORM_OFF)
 
 
 def rate_check(email, ip):
@@ -1562,18 +1595,26 @@ def rate_check(email, ip):
 
 
 def api_open_config(req):
-    """What the booking page needs before anyone types anything."""
-    public_on()
+    """What the booking page needs before anyone types anything.
+
+    This one answers even when the office has switched the form off, because
+    the page has to be told so: "booking_on": false makes it draw the red
+    notice, and the rooms and dates still come back so the availability
+    calendar underneath keeps working.
+    """
     c = cfg()
+    on = bool(c["public_booking"])
     return {"rooms": [room_public(r) for r in S.q("SELECT * FROM rooms WHERE active=1 ORDER BY sort, name").fetchall()],
             "faculty": faculty_choices(), "today": today_local(),
             "day_start": c["day_start"], "day_end": c["day_end"], "max_days_ahead": c["max_days_ahead"],
             "blackout": c["blackout"], "register_ready": register_size() > 0,
-            "domains": c["student_domains"]}
+            "domains": c["student_domains"],
+            "booking_on": on,
+            "booking_off_message": "" if on else FORM_OFF,
+            "booking_off_note": "" if on else str(c["public_booking_note"] or "")}
 
 
 def api_open_availability(req):
-    public_on()
     on_date = ymd(req.query.get("date") or today_local())
     room_id = req.query.get("room")
     sql = "SELECT room_id,t_start,t_end,title,status,advisor_name,requester_name FROM bookings" \
@@ -1595,7 +1636,6 @@ def api_open_month(req):
     anybody types anything. Returns the confirmed bookings day by day, plus what
     makes a day impossible (in the past, too far ahead, a blocked date).
     """
-    public_on()
     c = cfg()
     room_id = int(req.query.get("room") or 0)
     room = room_row(room_id) if room_id else None
@@ -1769,7 +1809,6 @@ def release_link(b):
 
 def api_open_release_info(req):
     """What the page shows before the person presses the button."""
-    public_on()
     tok = str(req.query.get("t") or "")
     b = S.q1("SELECT * FROM bookings WHERE release_hash=? AND release_hash<>''", (S.sha256(tok),))
     if not b:
@@ -1782,7 +1821,6 @@ def api_open_release_info(req):
 
 def api_open_release(req):
     """The person pressed the button: the slot goes back."""
-    public_on()
     tok = str((req.json() or {}).get("t") or "")
     b = S.q1("SELECT * FROM bookings WHERE release_hash=? AND release_hash<>''", (S.sha256(tok),))
     if not b:
@@ -1977,6 +2015,10 @@ def api_records(req):
             "term": term, "status": state, "sort": sort, "dir": direction.lower(),
             "counts": counts,
             "filters": [{"key": k, "label": l} for k, l, _c in filters],
+            # read-only, so the admin (whose only booking screen this is) can
+            # see at a glance why no new requests have come in
+            "public_booking": bool(cfg()["public_booking"]),
+            "public_booking_note": str(cfg()["public_booking_note"] or ""),
             "rooms": [room_public(r) for r in S.q("SELECT * FROM rooms ORDER BY sort, name").fetchall()]}
 
 
@@ -2087,10 +2129,21 @@ def api_settings(req):
     """
     The HoD's auto-approve ticks and the general booking rules.
 
-    One key is the office's own: "office_auto_confirm".  With it on, a booking
-    goes out to the person who asked the moment the Head approves, with no
-    second click from the office.  With it off (the default) every approval
-    waits in "Ready to confirm".
+    Three keys are the office's own, and theirs alone:
+
+      "office_auto_confirm"   with it on, a booking goes out to the person who
+                              asked the moment the Head approves, with no
+                              second click from the office; with it off (the
+                              default) every approval waits in "Ready to
+                              confirm".
+      "public_booking"        the booking form on the website. Off means new
+                              requests stop and the page shows a red notice
+                              telling people to come to the office instead.
+      "public_booking_note"   an optional extra line under that notice.
+
+    The form switch is the office's call because it is their counter that takes
+    the offline requests instead. The Head and the admin see its state on their
+    own screens but cannot move it.
     """
     u = S.require_ready_user(req)
     # Settings are configuration - the hours rooms may be booked, how far ahead,
@@ -2101,6 +2154,12 @@ def api_settings(req):
     if not (boss or may_office(u)):
         raise S.ApiError(403, "Only the department office, the Head or an admin can change these.")
     d = req.json()
+    # The three keys the office owns. Anything outside this set is the Head's
+    # or the admin's, and the early return below enforces that.
+    office_keys = {"office_auto_confirm", "public_booking", "public_booking_note"}
+    if ("public_booking" in d or "public_booking_note" in d) and not may_office(u):
+        raise S.ApiError(403, "Only the department office can switch the online booking form off or on. "
+                              "The Head and the admin can see the current state but not change it.")
     if ("auto_rooms" in d or "auto_until" in d) and not may_hod(u):
         raise S.ApiError(403, "Standing approval is the Head's to give. Only his account can change it.")
     if "hod_approval_off" in d:
@@ -2118,13 +2177,27 @@ def api_settings(req):
         changes["office_auto_confirm"] = bool(d.get("office_auto_confirm"))
     if "hod_approval_off" in d:
         changes["hod_approval_off"] = bool(d.get("hod_approval_off"))
+    if "public_booking" in d:
+        changes["public_booking"] = bool(d.get("public_booking"))
+        # Switching the form back on clears a stale note, so a message about
+        # last month's repairs cannot reappear the next time it goes off.
+        if changes["public_booking"] and "public_booking_note" not in d:
+            changes["public_booking_note"] = ""
+    if "public_booking_note" in d:
+        changes["public_booking_note"] = text(d.get("public_booking_note"), 160, "The note")
     if not boss:
-        if set(d) - {"office_auto_confirm"}:
+        if set(d) - office_keys:
             raise S.ApiError(403, "Only the Head of the Department or an admin can change the other "
-                                  "booking rules. The office can set when bookings are confirmed.")
-        save_cfg(changes)
-        S.audit(u["email"], "booking.settings", "", "office_auto_confirm", req.ip)
-        return {"ok": True, "office_auto_confirm": changes["office_auto_confirm"]}
+                                  "booking rules. The office can set when bookings are confirmed and "
+                                  "whether the online form is open.")
+        if changes:
+            save_cfg(changes)
+        S.audit(u["email"], "booking.settings", "", ", ".join(sorted(changes)), req.ip)
+        out = {"ok": True}
+        for k in office_keys:
+            if k in changes:
+                out[k] = changes[k]
+        return out
     if "auto_rooms" in d:                       # [room id, ...] the HoD lets through
         want = set(int(x) for x in (d.get("auto_rooms") or []))
         for r in S.q("SELECT id FROM rooms").fetchall():

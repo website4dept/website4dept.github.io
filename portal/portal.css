@@ -136,11 +136,18 @@
 
 @media(max-width:980px){
   .portal-shell{grid-template-columns:1fr}
-  .portal-nav{position:static;min-height:0;border-right:0;border-bottom:1px solid var(--line);padding:10px 0;display:flex;overflow-x:auto;white-space:nowrap}
+  /* The sidebar becomes a strip across the top. It used to scroll sideways,
+     which hid the last sections (Booking records, Forms) off the right edge
+     with nothing to say they were there. Wrapping keeps every section on
+     screen on a tablet as well as on a phone. */
+  .portal-nav{position:static;min-height:0;border-right:0;border-bottom:1px solid var(--line);
+    padding:8px 0;display:flex;flex-wrap:wrap;overflow-x:visible;white-space:nowrap}
   .portal-nav h4{display:none}
   .portal-nav a{border-left:0;border-bottom:3px solid transparent;padding:10px 16px}
   .portal-nav a.is-active{border-bottom-color:var(--maroon)}
   .portal-main{padding:24px 18px 120px}
+  .portal-header-inner{flex-wrap:wrap;gap:10px 18px;min-height:0;padding:12px 0}
+  .portal-header-right{gap:14px;flex-wrap:wrap}
 }
 @media(max-width:640px){
   .pgrid,.pgrid-3{grid-template-columns:1fr}
@@ -149,7 +156,37 @@
   .portal-header .brand-copy small{display:none}
   .portal-header .brand-copy h1{font-size:17px}
   .file-row{grid-template-columns:1fr}
+
+  /* The header was one unwrappable row: on a narrow phone the title and the
+     "signed in as" block were drawn on top of each other. Two rows instead,
+     with the title allowed to shrink. */
+  .portal-header-inner{flex-wrap:wrap;min-height:0;gap:6px 14px;padding:11px 0}
+  .portal-header .brand{min-width:0;flex:1 1 auto}
+  .portal-header .brand-copy{min-width:0}
+  .portal-header .brand-copy h1{font-size:16px;line-height:1.25}
+  .portal-header .brand-mark img{width:38px;height:38px}
+  .portal-header-right{flex:1 1 100%;flex-wrap:wrap;gap:8px 12px;font-size:12.5px;
+    padding-top:8px;border-top:1px solid var(--line)}
+
+  .portal-nav{white-space:normal;padding:6px 0 8px}
+  .portal-nav a{padding:8px 13px;font-size:13.5px}
+
+  /* Five one-per-row cards made the office queue a long scroll before the
+     first table. Two across reads in one glance. */
+  .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  .stat-card{padding:13px 14px}
+  .stat-card strong{font-size:25px}
+  .stat-card span{font-size:10.5px;letter-spacing:.6px}
 }
+
+/* A table too wide for the screen scrolls sideways inside its own box. That
+   works, but nothing said so - the last column just vanished at the edge. A
+   soft shade on the right says "there is more this way", and it disappears
+   once the table is scrolled to the end. */
+.ptable-wrap{background-image:linear-gradient(to right,rgba(255,255,255,0),rgba(255,255,255,0)),
+  linear-gradient(to left,rgba(15,32,40,.13),rgba(15,32,40,0));
+  background-position:left center,right center;background-size:1px 100%,22px 100%;
+  background-repeat:no-repeat;background-attachment:local,scroll}
 [hidden]{display:none !important}
 
 /* =====================================================================
@@ -302,6 +339,26 @@ tr.rec-detail td{background:#f6f1e8;padding:4px 14px 20px}
 /* A note on a page the signed-in account may look at but not act on */
 .bk-watch{background:#eef3f6;border-left:4px solid #5b7f99;padding:13px 16px;margin:0 0 18px;
   font-size:14px;line-height:1.55;color:#33434d}
+
+/* Online booking is switched off. Red on every screen that shows it, so an
+   empty queue is never mistaken for a quiet week. */
+.bk-stop{background:#fdf1f0;border-left:4px solid #b3261e;padding:13px 16px;margin:0 0 18px;
+  font-size:14px;line-height:1.55;color:#7a1a1a}
+.bk-stop strong{color:#8f1d16}
+.bk-stop em{font-style:normal;background:#fff;border:1px solid #e4cccb;padding:1px 7px;
+  display:inline-block;margin-top:5px}
+.bk-switch.is-stopped{border-color:#d9a2a2;background:#fdf6f5}
+.bk-note-row{margin:12px 0 0;padding-top:11px;border-top:1px solid #e3e9ec}
+.bk-note-row label{display:block;margin:0 0 5px}
+.bk-note-line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.bk-note-line input[type=text]{flex:1 1 260px;min-width:0}
+@media(max-width:640px){
+  /* Stacked on a phone. The input must be told to stop growing: in a column
+     flex box its "flex:1 1 260px" would stretch it to the height of the row. */
+  .bk-note-line{flex-direction:column;align-items:stretch}
+  .bk-note-line input[type=text]{flex:0 0 auto;width:100%}
+  .bk-note-line .btn{width:100%}
+}
 
 /* =====================================================================
    Forms  (forms.js -> VIEWS.forms)

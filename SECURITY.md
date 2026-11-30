@@ -6,6 +6,24 @@ is still open. Last reviewed: 24 November 2026.
 
 ---
 
+
+### Inline event handlers are not allowed — and that is deliberate
+
+`script-src 'self'` with no `'unsafe-inline'` means an `onclick=`, `onerror=` or
+`onload=` **written into the markup will not run**. The browser blocks it
+silently: there is no visible error, the handler simply never fires.
+
+This bit once. `people.js`, `students.js` and `portal/portal.js` fell back to a
+person's initials when their photo was missing by way of an inline `onerror`.
+Under the CSP that stopped working, and every person without a photo showed a
+broken-image icon instead. Fixed on 29 November 2026 by attaching the handler in
+JavaScript, in the **capture** phase (`error` does not bubble), which also covers
+elements added to the page later.
+
+**When adding to any page: attach handlers with `addEventListener`.** If
+something you wrote mysteriously does nothing, check whether it is an inline
+handler before looking anywhere else. The CSP is not to be relaxed for it.
+
 ## 1. The short version
 
 | | |

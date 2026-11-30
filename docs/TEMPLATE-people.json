@@ -1,0 +1,80 @@
+[
+  {
+    "_comment": "FACULTY — delete this _comment line. Only name and type are required; leave anything you do not have as \"\" or delete the line.",
+    "id": "",
+    "name": "Ananya Sen",
+    "type": "faculty",
+    "designation": "assistant-professor",
+    "head": false,
+    "status": "current",
+    "photo": "",
+    "email": "ananya.sen@maths.iitkgp.ac.in",
+    "phone": "+91 3222 28xxxx",
+    "office": "Room 214, Department of Mathematics",
+    "office_hours": "Tue & Thu, 3-5 pm",
+    "website": "",
+    "cv": "",
+    "areas": ["cryptography", "algebra"],
+    "interests": "Lattice-based cryptography, post-quantum signatures",
+    "bio": "One or two paragraphs for the profile page.",
+    "responsibilities": ["Departmental Purchase Committee"],
+    "links": {
+      "scholar": "", "orcid": "", "scopus": "", "mathscinet": "",
+      "dblp": "", "researchgate": "", "arxiv": "", "linkedin": ""
+    },
+    "education": [
+      { "degree": "Ph.D.", "subject": "Mathematics", "institution": "IIT Kharagpur", "year": "2016", "thesis": "" }
+    ],
+    "experience": [
+      { "position": "Assistant Professor", "organisation": "IIT Kharagpur", "from": "2019", "to": "" }
+    ],
+    "awards": [{ "title": "", "body": "", "year": "" }],
+    "publications": [
+      { "type": "journal", "authors": "A. Sen, R. Dutta", "title": "", "venue": "", "volume": "", "pages": "", "year": "2025", "doi": "", "url": "" }
+    ],
+    "projects": [
+      { "title": "", "agency": "SERB", "role": "PI", "from": "2024", "to": "2027", "amount": "", "status": "ongoing" }
+    ],
+    "teaching": [{ "code": "MA20101", "title": "Linear Algebra", "level": "UG", "semester": "Autumn" }]
+  },
+
+  {
+    "_comment": "RESEARCH SCHOLAR — supervisor must be the faculty member's id, i.e. their name in lower case with dashes.",
+    "name": "Rahul Bera",
+    "type": "scholar",
+    "designation": "Ph.D. Scholar",
+    "status": "current",
+    "supervisor": "ratna-dutta",
+    "cosupervisor": "",
+    "joined": "2023",
+    "roll": "23MA1234",
+    "email": "rahul.bera@kgpian.iitkgp.ac.in",
+    "office": "Room 123, Department of Mathematics",
+    "topic": "Post-quantum digital signatures",
+    "areas": ["cryptography"]
+  },
+
+  {
+    "_comment": "POSTDOC",
+    "name": "Priya Nair",
+    "type": "postdoc",
+    "designation": "Post-Doctoral Fellow",
+    "status": "current",
+    "mentor": "ratna-dutta",
+    "joined": "2025",
+    "email": "priya.nair@maths.iitkgp.ac.in",
+    "topic": "",
+    "areas": ["analysis"]
+  },
+
+  {
+    "_comment": "STAFF — a static page with only these details, no publications or profile.",
+    "name": "Sukumar Das",
+    "type": "staff",
+    "designation": "Senior Superintendent",
+    "status": "current",
+    "email": "sukumar.das@maths.iitkgp.ac.in",
+    "phone": "+91 3222 28xxxx",
+    "office": "Department Office"
+  }
+]

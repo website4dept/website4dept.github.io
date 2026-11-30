@@ -466,6 +466,75 @@ Board, in the calendar and on News & Events, with no retyping. The roll number a
 phone number are never part of the notice. A booking can only be published once, and
 the screen shows when it already has been.
 
+## 8e. Switching online booking off
+
+The office has a switch on **Booking requests** — *Online booking form on the
+website* — that stops the website taking new requests. The Head and the admin see
+its state on their own screens but cannot move it: the office is the counter that
+takes the offline requests instead, so it is their call.
+
+### What the visitor sees
+
+The booking page shows a red notice and no form:
+
+> **Online booking is not available at this moment. Please contact the department
+> office for offline booking.**
+
+The office may add one optional line under it — *"Office closed until 5 December"* —
+which is cleared automatically the next time booking is switched back on, so an old
+message can never reappear.
+
+### What keeps working while it is off
+
+Switching off stops **new requests only**. Everything else is deliberately left alone:
+
+| | While booking is off |
+|---|---|
+| Requests already in the queue | Untouched — the office and the Head work through them as usual |
+| The availability calendar | **Still shown.** Somebody who now has to walk to the office still wants to know which slots are free. Free times are listed but not clickable |
+| "Give this room back" links in confirmation e-mails | **Still work.** Turning off new bookings must not trap people in bookings they already hold |
+| Booking from inside the portal | Unaffected — faculty, scholars and staff carry on booking as before |
+| Confirmed bookings | Unaffected |
+
+### Where it is enforced
+
+`public_on()` in `backend/bookings.py` raises 403 with the same sentence, and it is
+called by exactly two endpoints — `/open/start` and `/open/confirm`, the two steps
+that create a request. `/open/config`, `/open/availability`, `/open/month`,
+`/open/release-info` and `/open/release` deliberately do not call it. Hiding a form
+in a browser stops nobody who can send an HTTP request by hand, so the check lives
+on the server as well as in the page.
+
+If the office switches it off while somebody has the form open, the next request
+comes back 403 carrying that sentence; the page recognises its own wording and
+reloads, coming back in switched-off form.
+
+The setting is `public_booking` (and `public_booking_note`), stored like every other
+booking setting, and every change is written to the activity log.
+
+## 8f. When the server is slow or not answering
+
+The same red notice, with the same instruction, covers three more cases. A visitor
+does not care which of them it is — what they have to **do** is identical — so the
+headline sentence never changes and only the line underneath says what happened.
+
+| What happened | How the page knows | The line underneath |
+|---|---|---|
+| The server is too slow | No answer within **8 seconds** (`WAIT_MS`, an `AbortController`), or a 504 from nginx | "responding too slowly … trying again shortly often works" |
+| The service is down or restarting | The request fails outright, or nginx returns 502 or 503 | "not responding … comes back within a few minutes" |
+| There is no server at all | 404 or 405 on `/api/` — the GitHub preview copy of the site | "This page is being served from the public copy of the website" |
+
+The first two also draw a **Try again** button. The third does not: there is nothing
+to try.
+
+Before this, a slow server showed nothing at all — `fetch` has no timeout of its own,
+so the page sat on "Loading the booking form…" for as long as the server took. That
+was the reason for adding the wait.
+
+The notice lives in one function, `notice()` in `room-booking.js`, with the sentence
+itself in the constant `SORRY`. The backend sends back the identical wording, which
+is what lets the page recognise its own message. **Change one and change the other.**
+
 ## 9. Not in stage 1
 
 These were agreed for later stages:

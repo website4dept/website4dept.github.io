@@ -4,6 +4,176 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 29 November 2026 — Phone and tablet, and a bug the CSP had hidden
+
+You asked me to make sure everything shows on the other views. Screenshots were
+taken at **320, 390, 820 and 1280 px** of the booking page in all four of its
+states, the office, Head and records screens, and the main public pages.
+
+### The one that mattered: broken images instead of initials
+
+Not a layout problem, and not something you could see on the GitHub preview.
+
+The security headers added on 25 November include `script-src 'self'`, which
+forbids inline event handlers. Three files were still using
+`onerror="…this.remove()"` **inside the markup** to fall back to a person's
+initials when their photo file is missing. The browser refused to run it, so on
+the CIC server every person without a photo got a **broken-image icon**. With no
+photos uploaded yet, that is all 175 of them, on the people pages, every profile
+page, and the student tiles.
+
+| File | Was | Now |
+|---|---|---|
+| `people.js` | inline `onerror` on each photo | one `error` listener in the capture phase |
+| `students.js` | inline `onerror` on each tile | the same |
+| `portal/portal.js` | inline `onerror` on the photo preview | the same |
+
+`error` does not bubble, so each listener sits in the **capture** phase, which
+catches images added later as well. The CSP was not weakened to fix this.
+
+### Phone and tablet fixes
+
+| Where | Was | Now |
+|---|---|---|
+| Portal header | the title and "Signed in as…" drew on top of each other below ~430 px | wraps to two rows |
+| Portal section menu | scrolled sideways, so **Booking records** and **Forms** sat off the right edge with nothing to say they were there — on tablets too | wraps; every section on screen from 980 px down |
+| Office queue counters | five cards, one per row | two across on a phone |
+| Wide tables | scrolled sideways with no hint | a soft shade on the right edge that fades out at the end of the scroll |
+| The new note box | stretched to the full height of its row on a phone | normal height, **Save line** full width beneath |
+| Forms & downloads | the PDF icon sat alone above the title; Download floated right | icon beside the title, Download full width underneath |
+
+### Files changed
+
+`portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
+No backend change. Everything is linked **`?v=41`**.
+
+### Checked
+
+382 checks still pass. Nothing on the booking switch changed — it was screenshot
+again at every width to confirm.
+
+---
+
+## 28 November 2026 — Switching online booking off
+
+A switch for the office, and an honest message when the server is unwell.
+
+### What to do, in one line
+
+The office signs in, opens **Booking requests**, and unticks **Online booking form
+on the website**. The website stops taking requests and shows a red notice. Tick it
+again to reopen. Nobody else can move it.
+
+### Which file does what
+
+| File | What changed |
+|---|---|
+| `backend/bookings.py` | `public_booking_note` added beside the existing `public_booking`. `public_on()` now guards only the two steps that create a request. `api_open_config` reports the switch instead of refusing. `api_settings` accepts the two keys from the office only. The office, Head and records screens all report the state. |
+| `portal/bookings.js` | The switch and its optional note on **Booking requests**; a read-only red banner on **Approvals** and **Booking records**. |
+| `portal/portal.css` | `.bk-stop`, `.bk-switch.is-stopped`, `.bk-note-row`. |
+| `room-booking.js` | An 8-second wait on every call; one red notice for all four reasons the form cannot be used; the calendar kept when booking is off. |
+| `room-booking.html` | `id="bkHelp"` so the "How it works" panel can be swapped for counter instructions. |
+| `style.css` | `.rb-alert` and `.rb-gap.is-flat`. |
+| `backend/test_bookings.py` | 28 new checks. |
+| `BOOKINGS.md` | New sections **8e** and **8f**. |
+
+Everything is linked `?v=41`. Nothing else on the website changed.
+
+### The message
+
+> **Online booking is not available at this moment. Please contact the department
+> office for offline booking.**
+
+The same sentence for all four cases — switched off, server slow, server down, no
+server at all — because what the visitor has to do is the same every time. Only the
+line underneath differs. It is written once in `room-booking.js` as `SORRY` and once
+in `backend/bookings.py` as `FORM_OFF`; **change one and change the other.**
+
+### Switching off stops new requests and nothing else
+
+Deliberately still working while it is off:
+
+* the queue the office and the Head are already working through;
+* the **availability calendar** — free slots are listed, just not clickable, because
+  somebody walking to the office still wants to know what is free;
+* the **"give this room back"** links in confirmation e-mails. This one was a real
+  trap: those endpoints used to be behind the same guard, so switching booking off
+  would have trapped everyone in bookings they already held;
+* booking from inside the portal, for faculty, scholars and staff.
+
+### The slow-server case
+
+`fetch` has no timeout of its own, so before this a slow server left the page on
+"Loading the booking form…" indefinitely. There is now an 8-second wait, and 502,
+503 and 504 from nginx are recognised too. The first three cases draw a **Try
+again** button.
+
+### How to change the wording
+
+Both copies of the sentence, then rebuild nothing — they are plain files:
+
+```
+room-booking.js      const SORRY = '…'
+backend/bookings.py  FORM_OFF = ("…")
+```
+
+The optional extra line is typed by the office in the portal; it does not live in
+the code.
+
+### Checked before it was handed over
+
+* 230 + 62 + 47 + 43 = **382 checks pass** (28 of them new).
+* Screenshots taken of all four states of the booking page, plus the office and
+  Head screens.
+
+---
+
+## 26 November 2026 — The data-entry guide
+
+You asked for a PDF: a complete step-by-step guide for putting the collected
+faculty and student data in, in one document, remembering that ResearchGate,
+Google Scholar and personal-website links were collected too.
+
+### What was added
+
+| File | What it is |
+|---|---|
+| `docs/GUIDE-data-entry-faculty-and-students.pdf` | The guide. 24 pages, five parts. |
+| `docs/TEMPLATE-people.json` | Blank record for faculty, scholars, postdocs, staff. |
+| `docs/TEMPLATE-students-current.json` | Blank current-batch file. |
+| `docs/TEMPLATE-students-alumni.json` | Blank alumni file. |
+| `docs/README.md` | Says which file in `docs/` is which, and which older ones it replaces. |
+
+Nothing on the website changed. No page, no script, no style, no backend file
+was touched, so the asset version stays at **v39** and nothing needs
+re-uploading except the new `docs/` folder.
+
+### The point of the guide
+
+Google Scholar, ResearchGate, ORCID, Scopus, MathSciNet, DBLP, arXiv and
+LinkedIn live **inside** the `links { }` block. The personal website is a field
+of its own, `website`, **outside** it — and so is `cv`. Put a website inside
+`links` and it is dropped without any error: the link simply never appears on
+the profile page. That trap is Part 0.2 of the guide, repeated in Step 6 and
+again in the troubleshooting table, because it is the one mistake the collected
+data invites.
+
+### Said plainly in the guide
+
+* **Students have no individual photos.** The Students page has nowhere to show
+  one. Faculty, scholars, postdocs and staff each do.
+* `type` must be typed on every faculty record. Leave it out and the person is
+  filed as a research scholar, with no error shown.
+* Most of the 175 people still have no e-mail address, which is what the
+  room-booking form needs to recognise someone.
+
+### How the guide is maintained
+
+It is generated from a script, not typed. If a field name or a step changes,
+the guide is rebuilt rather than patched by hand.
+
+---
+
 ## 25 November 2026 (evening) — The approval flow, as you spelled it out
 
 Seven decisions, all built.
@@ -73,7 +243,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=39` |
+| all 17 HTML files | `?v=41` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.

@@ -33,11 +33,33 @@
     return p.designation || TYPE_LABELS[p.type] || '';
   }
 
+
+  /* ---------------------------------------------------------------
+     Missing images, without an inline onerror
+     ---------------------------------------------------------------
+     These used to carry onerror="..." in the markup. The site's
+     Content-Security-Policy is script-src 'self' with no 'unsafe-inline',
+     so the browser refused to run them and a person with no photo on file
+     got a broken-image icon instead of their initials.
+
+     One listener in the capture phase does the job for every image on the
+     page, including ones added later: "error" does not bubble, but it can
+     still be caught on the way down. --------------------------------- */
+  document.addEventListener('error', function (ev){
+    const img = ev.target;
+    if (!img || img.tagName !== 'IMG') return;
+    const box = img.closest('[data-initials]');
+    if (!box) return;
+    box.classList.add('no-photo');
+    img.remove();
+  }, true);
+
   // photo with automatic fallback to initials when the image file is missing
+  // (the fallback itself is the listener above)
   function photoHTML(p, cls){
     return '<div class="' + cls + '" data-initials="' + esc(initials(p.name)) + '">' +
              '<img src="' + esc(photoSrc(p)) + '" alt="' + esc(p.name) + '" loading="lazy" ' +
-             'onerror="this.parentElement.classList.add(\'no-photo\');this.remove()">' +
+             '>' +
            '</div>';
   }
 

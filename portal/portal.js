@@ -216,6 +216,15 @@
   /* ------------------------------------------------------------------ */
   const ROLE_LABEL = {admin: 'Admin', member: 'Member', notices: 'Content editor', people: 'People editor',
                       office: 'Booking office', hod: 'Head of Department'};
+  /* An image that will not load is removed rather than left as a broken icon.
+     This was an inline onerror until the site's Content-Security-Policy
+     (script-src 'self') stopped inline handlers running. "error" does not
+     bubble, so the listener sits in the capture phase. */
+  document.addEventListener('error', function (ev){
+    const img = ev.target;
+    if (img && img.tagName === 'IMG' && img.classList.contains('js-drop-if-missing')) img.remove();
+  }, true);
+
   const VIEWS = {};
   let dirty = false;
 
@@ -437,7 +446,7 @@
     const photo = p.photo || ('../photos/' + p.id + '.jpg');
     const initials = (p.name || '?').split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
     html += section('Photo & CV',
-      '<div class="file-row"><div class="file-preview" id="photoPrev"><img src="' + esc(p.photo ? '../' + p.photo : photo) + '" alt="" onerror="this.remove()">' +
+      '<div class="file-row"><div class="file-preview" id="photoPrev"><img src="' + esc(p.photo ? '../' + p.photo : photo) + '" alt="" class="js-drop-if-missing">' +
         '<span>' + esc(initials) + '</span></div><div class="file-actions">' +
         '<p class="hint" style="margin:0">Square photo works best. It is resized automatically before upload (JPG, PNG or WebP).</p>' +
         '<label class="btn btn-light btn-sm">Upload new photo<input type="file" accept="image/jpeg,image/png,image/webp" id="photoFile" hidden></label>' +

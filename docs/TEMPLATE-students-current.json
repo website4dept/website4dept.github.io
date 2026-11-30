@@ -1,0 +1,10 @@
+{
+  "programme": "msc",
+  "batch": 2025,
+  "students": [
+    { "name": "Aarav Mehta",   "roll": "25MA10001", "email": "aarav.mehta@kgpian.iitkgp.ac.in" },
+    { "name": "Diya Banerjee", "roll": "25MA10002", "email": "diya.b@kgpian.iitkgp.ac.in" },
+    { "name": "Ishaan Roy",    "roll": "25MA10003" },
+    "Name Only Student"
+  ]
+}

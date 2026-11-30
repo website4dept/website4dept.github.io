@@ -58,6 +58,98 @@
     '\u201cReady to confirm\u201d. He is not sent anything. He can take it back at any time ' +
     'from his Approvals page.</div>';
 
+  /* ---------------- the online booking form, on or off ----------------
+     The office's own switch. Off means the website stops taking NEW requests
+     and shows a red notice telling people to come to the office instead; the
+     queue already here, the public availability calendar and the "give the
+     room back" links in confirmation e-mails all carry on working.
+     The Head and the admin see the state, read-only: it explains a quiet
+     queue, and it is not theirs to move. */
+  const formOffBanner = d =>
+    d.public_booking !== false ? '' :
+    '<div class="bk-stop"><strong>Online booking is switched off.</strong> ' +
+    'The website is telling people that online booking is not available and to contact ' +
+    'the office for offline booking. Requests already here are not affected.' +
+    (d.public_booking_note ? '<br><em>Your note: ' + esc(d.public_booking_note) + '</em>' : '') +
+    '</div>';
+
+  /* Always read-only. The records screen shows the state but never the switch:
+     the switch belongs on the office's own queue screen, in one place only. */
+  const formStateLine = d =>
+    d.public_booking !== false ? '' :
+    '<div class="bk-stop"><strong>Online booking is switched off.</strong> ' +
+    'The website is asking people to contact the office for offline booking, so no new requests ' +
+    'are arriving.' +
+    (d.public_booking_note ? ' <em>Note: ' + esc(d.public_booking_note) + '</em>' : '') +
+    (canOffice() ? ' You can switch it back on from <a href="#bkqueue">Booking requests</a>.' : '') +
+    '</div>';
+
+  const formSwitchCard = d => {
+    if (!canOffice()) {
+      return d.public_booking === false
+        ? '<div class="bk-stop"><strong>The office has switched online booking off.</strong> ' +
+          'The website is asking people to contact the office for offline booking, so no new ' +
+          'requests will arrive until it is switched back on. Only the office can change this.' +
+          (d.public_booking_note ? '<br><em>Their note: ' + esc(d.public_booking_note) + '</em>' : '') +
+          '</div>'
+        : '';
+    }
+    const on = d.public_booking !== false;
+    return '<div class="card bk-switch' + (on ? '' : ' is-stopped') + '">' +
+      '<label class="check"><input type="checkbox" id="bkFormOpen"' + (on ? ' checked' : '') + '> ' +
+      '<span><strong>Online booking form on the website</strong>' +
+      '<small>On (the usual setting) anyone on the department register can request a room from the ' +
+      'website. Off, the booking page shows a red notice — “Online booking is not available at ' +
+      'this moment. Please contact the department office for offline booking.” — and no new ' +
+      'requests arrive. What is already in the queue, the availability calendar and the ' +
+      '“give the room back” links in e-mails all keep working.</small></span></label>' +
+      '<div class="bk-note-row"' + (on ? ' hidden' : '') + '>' +
+        '<label for="bkFormNote"><small>An extra line to show under the notice (optional)</small></label>' +
+        '<div class="bk-note-line">' +
+          '<input type="text" id="bkFormNote" maxlength="160" placeholder="e.g. closed until 5 December" value="' +
+            esc(d.public_booking_note || '') + '">' +
+          '<button class="btn btn-light btn-sm" type="button" id="bkFormNoteSave">Save line</button>' +
+        '</div></div></div>';
+  };
+
+  /* Both halves of the switch in one place, so the three screens that show it
+     cannot drift apart. `redraw` is the view's own draw function. */
+  function wireFormSwitch(redraw){
+    const {api, $, toast} = ready();
+    const sw = $('#bkFormOpen');
+    if (sw) sw.addEventListener('change', async () => {
+      const turningOff = !sw.checked;
+      if (turningOff && !confirm('Switch the online booking form off?\n\n' +
+          'The website will tell people that online booking is not available and to contact the ' +
+          'office for offline booking. Requests already in the queue are not affected.')){
+        sw.checked = true;
+        return;
+      }
+      const body = {public_booking: sw.checked};
+      if (turningOff){
+        const note = $('#bkFormNote');
+        if (note && note.value.trim()) body.public_booking_note = note.value.trim();
+      }
+      try {
+        await api('PUT', '/bookings/settings', body);
+        toast(sw.checked
+          ? 'Online booking is open again. The website is taking requests.'
+          : 'Online booking is off. The website is asking people to contact the office.');
+        redraw();
+      } catch (err){ sw.checked = !sw.checked; toast(err.message, true); }
+    });
+    const save = $('#bkFormNoteSave');
+    if (save) save.addEventListener('click', async () => {
+      const note = $('#bkFormNote');
+      try {
+        await api('PUT', '/bookings/settings', {public_booking_note: note.value.trim()});
+        toast(note.value.trim() ? 'The extra line is now shown under the notice.'
+                                : 'The extra line has been removed.');
+        redraw();
+      } catch (err){ toast(err.message, true); }
+    });
+  }
+
   const queueNote = () =>
     canOffice() ? '' :
     watchOnly() ? watchNote('department office account') :
@@ -453,7 +545,7 @@
         'then forward a seminar hall to the Head of the Department or confirm a classroom yourself. ' +
         'The Head is only e-mailed once you forward. When he approves, the booking comes back to you ' +
         'in “Ready to confirm” — nothing reaches the person who asked until you confirm it.') +
-      queueNote() + handover(d) + empty + warn +
+      queueNote() + formOffBanner(d) + handover(d) + empty + warn +
       '<div class="stat-grid">' +
         '<div class="stat-card"><strong>' + c.pending + '</strong><span>waiting for you</span></div>' +
         '<div class="stat-card"><strong>' + c.forwarded + '</strong><span>with the Head, not yet approved</span></div>' +
@@ -484,6 +576,7 @@
         '<span><strong>Confirm as soon as the Head approves</strong>' +
         '<small>With this on, an approval goes straight out to the person who asked and nothing waits here. ' +
         'With it off (the usual setting) every approval comes back to you first.</small></span></label></div>' +
+      formSwitchCard(d) +
       '<h3 class="bk-h3">Confirmed bookings still to come</h3>' +
       '<div class="ptable-wrap"><table class="ptable"><thead><tr><th>Date &amp; time</th><th>Room</th><th>Purpose</th>' +
         '<th>Booked by</th><th></th></tr></thead><tbody>' +
@@ -531,6 +624,7 @@
                          : 'Approvals will wait here for you to confirm.');
       } catch (err){ sw.checked = !sw.checked; toast(err.message, true); }
     });
+    wireFormSwitch(viewQueue);
 
     $$('[data-act]').forEach(btn => btn.addEventListener('click', async () => {
       const act = btn.dataset.act;
@@ -686,7 +780,7 @@
         'Every room request ever made, whatever became of it. Search by reference number, ' +
         'name, e-mail address, roll number, phone number, purpose or room. Click any row to ' +
         'see everything that happened to that booking and who did it.') +
-      recordsNote() +
+      recordsNote() + formStateLine(d) +
       '<form class="rec-bar" id="recForm">' +
         '<input type="search" id="recQ" placeholder="MA-B-2026-0042, a name, a roll number…" ' +
           'value="' + esc(REC.q) + '" aria-label="Search the booking records">' +
@@ -849,7 +943,7 @@
           ? 'The office has asked for bookings to go out the moment you approve them.'
           : 'Your approval does not send anything on its own: the office confirms it afterwards, ' +
             'and that is what tells the person who asked. The list below shows what is still with them.')) +
-      watchNote('Head of the Department’s own account') + handoverCard(d) + dayBtns + roomBtns +
+      watchNote('Head of the Department’s own account') + formSwitchCard(d) + handoverCard(d) + dayBtns + roomBtns +
       '<div class="ptable-wrap"><table class="ptable"><thead><tr><th><input type="checkbox" id="bkAll" aria-label="Select all"></th>' +
         '<th>Date &amp; time</th><th>Room</th><th>Purpose</th><th>Asked by</th><th></th></tr></thead><tbody>' +
         (d.waiting.length ? d.waiting.map(row).join('')

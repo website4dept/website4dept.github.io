@@ -1,0 +1,44 @@
+{
+  "site_name": "Department of Mathematics, IIT Kharagpur",
+  "base_url": "http://localhost:8000",
+  "host": "127.0.0.1",
+  "port": 8000,
+  "site_root": "..",
+  "data_dir": "data",
+  "allowed_email_domains": [
+    "iitkgp.ac.in"
+  ],
+  "invite_mode": "link",
+  "invite_hours": 48,
+  "reset_minutes": 60,
+  "otp_minutes": 10,
+  "otp_max_attempts": 5,
+  "session_hours": 8,
+  "session_limits": {
+    "office": 2
+  },
+  "max_failed_logins": 5,
+  "lockout_minutes": 15,
+  "min_password_length": 10,
+  "self_edit_types": [
+    "faculty",
+    "adjunct",
+    "postdoc",
+    "staff"
+  ],
+  "secure_cookies": false,
+  "trust_proxy": false,
+  "admin_ip_allowlist": [],
+  "mail": {
+    "mode": "console",
+    "from_name": "Department of Mathematics, IIT Kharagpur",
+    "from_email": "no-reply@example.com",
+    "reply_to": "",
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_security": "starttls",
+    "smtp_user": "",
+    "smtp_password": "",
+    "bulk_delay_seconds": 0.5
+  }
+}

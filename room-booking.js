@@ -20,18 +20,51 @@
 
   let CFG = null, TICKET = null, LAST = null;
 
+  /* The sentence the office asked for, word for word. It is the headline of
+     every red notice on this page, and the backend sends the same words back
+     when it refuses a request, so the two can be compared. */
+  const SORRY = 'Online booking is not available at this moment. ' +
+                'Please contact the department office for offline booking.';
+
+  /* How long to wait for the department server before telling the visitor it is
+     too slow. Nothing in this form is slow by nature - the heaviest call reads
+     one month of one room - so anything past this is a server in trouble, and
+     saying so beats a page that sits there doing nothing. */
+  const WAIT_MS = 8000;
+
+  /* The three kinds of trouble the page reports, all with the same red notice:
+       slow   the server answered too slowly, or not at all in time
+       down   no answer at all - the service is restarting or stopped
+       nosrv  there is no server behind this copy of the site (the GitHub
+              preview), so /api/ is simply not there
+     A 403 carrying the office's own message is NOT trouble: it means the form
+     has been switched off on purpose, and it is handled where it is raised. */
+  const fail = kind => Object.assign(new Error(kind), {trouble: kind});
+
   async function api(method, path, body){
     let res;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), WAIT_MS);
     try {
       res = await fetch('api/bookings/open' + path, {
         method, headers: {'Content-Type': 'application/json'},
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: stop.signal
       });
-    } catch (e){ throw Object.assign(new Error('offline'), {offline: true}); }
+    } catch (e){
+      throw fail(e && e.name === 'AbortError' ? 'slow' : 'down');
+    } finally {
+      clearTimeout(timer);
+    }
     let data = null;
     if ((res.headers.get('content-type') || '').includes('application/json')) data = await res.json();
     if (!res.ok){
-      if (res.status === 404 || res.status === 405) throw Object.assign(new Error('offline'), {offline: true});
+      // nginx hands these back while the Python service is restarting
+      if (res.status === 502 || res.status === 503) throw fail('down');
+      if (res.status === 504) throw fail('slow');
+      if (res.status === 404 || res.status === 405) throw fail('nosrv');
+      // the office switched the form off while this page was open
+      if (res.status === 403 && data && data.error === SORRY) throw fail('off');
       throw new Error((data && data.error) || ('Request failed (' + res.status + ').'));
     }
     return data;
@@ -46,11 +79,39 @@
     el.scrollIntoView({block: 'center', behavior: 'smooth'});
   }
 
-  function offline(){
-    wrap.innerHTML = '<div class="empty-state"><h3>Online booking is not available on this copy of the site</h3>' +
-      '<p>The booking system runs on the department server. This page is being served from the public ' +
-      'copy of the website, which cannot take requests.</p>' +
-      '<p>Please contact the department office &mdash; see <a href="contact.html">Contact Us</a>.</p></div>';
+  /* The one red notice, used for every reason the form cannot be used. The
+     headline sentence is deliberately identical in all cases: whatever has gone
+     wrong, what the visitor has to DO is the same. Only the line underneath
+     says which it was. */
+  function notice(why, extra){
+    return '<div class="rb-alert" role="alert">' +
+      '<p class="rb-alert-main">' + SORRY + '</p>' +
+      (why ? '<p class="rb-alert-why">' + why + '</p>' : '') +
+      (extra ? '<p class="rb-alert-note">' + esc(extra) + '</p>' : '') +
+      '<p class="rb-alert-how">Department office &mdash; see <a href="contact.html">Contact Us</a> ' +
+      'for the telephone number and the room.</p></div>';
+  }
+
+  const WHY = {
+    slow: 'The department server is responding too slowly to take a request just now. ' +
+          'It is usually busy for a few minutes at a time, so trying again shortly often works.',
+    down: 'The booking system is not responding. It is usually restarting, and comes back ' +
+          'within a few minutes.',
+    nosrv: 'The booking system runs on the department server. This page is being served from ' +
+           'the public copy of the website, which cannot take requests.'
+  };
+
+  /* Replaces the whole form area. Used when there is nothing to show but the
+     notice - no server, or a server that will not answer. */
+  function trouble(kind){
+    // Switched off mid-session: load the page again and it comes back in
+    // switched-off form, red notice and calendar, with nothing drawn twice.
+    if (kind === 'off') return location.reload();
+    wrap.innerHTML = notice(WHY[kind] || WHY.down) +
+      (kind === 'nosrv' ? '' :
+        '<div class="rb-actions"><button class="btn btn-maroon" type="button" id="rbRetry">Try again</button></div>');
+    const again = $('#rbRetry');
+    if (again) again.addEventListener('click', () => location.reload());
   }
 
   const dayText = d => {
@@ -96,13 +157,20 @@
     SEL.date = SEL.date || CFG.today;
     SEL.month = monthOf(SEL.date);
 
+    /* The office has switched the form off. The red notice goes at the top and
+       the form itself is not drawn - but the room list and the calendar still
+       are, because somebody who now has to walk to the office still wants to
+       know which slots are free before they go. */
+    const off = CFG.booking_on === false;
+
     wrap.innerHTML =
-      (CFG.register_ready ? '' :
+      (off ? notice('', CFG.booking_off_note) : '') +
+      (off || CFG.register_ready ? '' :
         '<div class="rb-status is-warn">The department’s list of e-mail addresses has not been loaded yet, ' +
         'so the form cannot accept requests. Please contact the department office.</div>') +
 
       '<section class="rb-pick">' +
-        '<h3>1 &nbsp;Choose a room and a time</h3>' +
+        '<h3>' + (off ? 'What is already booked' : '1 &nbsp;Choose a room and a time') + '</h3>' +
         '<div class="rb-roomrow">' +
           '<label><span class="lbl">Room</span><select id="rbRoom">' +
             rooms.map(r => '<option value="' + r.id + '"' + (r.id === SEL.room ? ' selected' : '') + '>' +
@@ -114,6 +182,7 @@
         '<div id="rbDay" class="rb-day"></div>' +
       '</section>' +
 
+      (off ? '' :
       '<form class="pform rb-form" id="rbForm" novalidate>' +
         '<h3>2 &nbsp;Who is asking</h3>' +
         '<div class="rb-grid">' +
@@ -151,14 +220,16 @@
           '<label class="check"><input type="checkbox" name="outside"> An outside organisation or visitor group is involved</label>' +
         '</div>' +
         '<div class="rb-actions"><button class="btn btn-maroon" type="submit">Send me a code</button></div>' +
-      '</form>';
+      '</form>');
 
-    const f = $('#rbForm').elements;
+    // null while the form is switched off, so everything that writes into a
+    // field has to ask first
+    const f = off ? null : $('#rbForm').elements;
 
     $('#rbRoom').addEventListener('change', e => {
       SEL.room = Number(e.target.value); SEL.data = null; roomNote(); loadMonth();
     });
-    f.date.addEventListener('change', () => {
+    if (f) f.date.addEventListener('change', () => {
       if (!f.date.value) return;
       SEL.date = f.date.value;
       if (monthOf(SEL.date) !== SEL.month){ SEL.month = monthOf(SEL.date); loadMonth(); }
@@ -181,7 +252,7 @@
         SEL.data = await api('GET', '/month?room=' + SEL.room + '&month=' + SEL.month);
         paintCal(); showDay();
       } catch (err){
-        if (err.offline) return offline();
+        if (err.trouble) return trouble(err.trouble);
         $('#rbCal').innerHTML = '<p class="hint">' + esc(err.message) + '</p>';
       }
     }
@@ -230,7 +301,7 @@
       if (next) next.addEventListener('click', () => { SEL.month = shiftMonth(SEL.month, 1); loadMonth(); });
       wrap.querySelectorAll('.rb-dy').forEach(b => b.addEventListener('click', () => {
         SEL.date = b.dataset.date;
-        f.date.value = SEL.date;
+        if (f) f.date.value = SEL.date;
         paintCal(); showDay();
       }));
     }
@@ -256,9 +327,14 @@
               (x.by ? ' <small>' + esc(x.by) + '</small>' : '') + '</li>').join('') + '</ul>'
           : '<p class="hint">Nothing booked in this room on that day.</p>') +
         (gaps.length
-          ? '<p class="rb-sub">Free — choose one to fill the form in</p><div class="rb-gaps">' +
-            gaps.map(g => '<button type="button" class="rb-gap" data-s="' + hhmm(g[0]) + '" data-e="' + hhmm(g[1]) + '">' +
-              hhmm(g[0]) + ' – ' + hhmm(g[1]) + '</button>').join('') + '</div>'
+          ? (off
+              ? '<p class="rb-sub">Free at the moment</p><div class="rb-gaps">' +
+                gaps.map(g => '<span class="rb-gap is-flat">' + hhmm(g[0]) + ' – ' + hhmm(g[1]) +
+                  '</span>').join('') + '</div>' +
+                '<p class="hint">Ask the department office to book one of these for you.</p>'
+              : '<p class="rb-sub">Free — choose one to fill the form in</p><div class="rb-gaps">' +
+                gaps.map(g => '<button type="button" class="rb-gap" data-s="' + hhmm(g[0]) + '" data-e="' + hhmm(g[1]) + '">' +
+                  hhmm(g[0]) + ' – ' + hhmm(g[1]) + '</button>').join('') + '</div>')
           : '<p class="rb-warn">This room is fully booked that day.</p>') +
         (waiting.length ? '<p class="hint">Also asked for, not yet decided: ' +
             waiting.map(x => esc(x.start) + '–' + esc(x.end)).join(', ') + '</p>' : '');
@@ -276,6 +352,22 @@
     }
 
     loadMonth();
+
+    if (off){
+      // The "How it works" panel underneath describes filling the form in and
+      // waiting for a code. None of that applies now, so it is replaced rather
+      // than left to contradict the red notice above it.
+      const help = document.getElementById('bkHelp');
+      if (help) help.innerHTML =
+        '<strong>Booking over the counter.</strong> While online booking is off, the department ' +
+        'office takes requests directly. Take the room, the date and the time you want from the ' +
+        'calendar above, along with what the room is for and roughly how many people are coming. ' +
+        'Seminar halls still need the approval of the Head of the Department, so allow for that.' +
+        '<br><br>Bookings already confirmed are not affected, and the link in your confirmation ' +
+        'e-mail still works if you need to give a room back.' +
+        '<br><br>See <a href="contact.html">Contact Us</a> for the office telephone number and room.';
+      return;
+    }
 
     $('#rbForm').addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -295,7 +387,7 @@
         LAST = body; TICKET = r.ticket;
         drawCode(r);
       } catch (err){
-        if (err.offline) return offline();
+        if (err.trouble) return trouble(err.trouble);
         say(esc(err.message), 'warn');
         btn.disabled = false; btn.textContent = 'Send me a code';
       }
@@ -327,7 +419,7 @@
         const done = await api('POST', '/confirm', {ticket: TICKET, code: code});
         drawDone(done);
       } catch (err){
-        if (err.offline) return offline();
+        if (err.trouble) return trouble(err.trouble);
         say(esc(err.message), 'warn');
         btn.disabled = false; btn.textContent = 'Send the request';
       }
@@ -362,7 +454,7 @@
     try {
       info = await api('GET', '/release?t=' + encodeURIComponent(token));
     } catch (err){
-      if (err.offline) return offline();
+      if (err.trouble) return trouble(err.trouble);
       wrap.innerHTML = '<div class="empty-state"><h3>That link is no longer valid</h3><p>' + esc(err.message) +
         '</p><p><a class="link-arrow" href="room-booking.html">Book a room</a></p></div>';
       return;
@@ -392,7 +484,7 @@
           '<div class="rb-actions"><a class="btn btn-maroon" href="room-booking.html">Book another room</a>' +
           '<a class="btn btn-outline" href="index.html">Back to the home page</a></div></div>';
       } catch (err){
-        if (err.offline) return offline();
+        if (err.trouble) return trouble(err.trouble);
         say(esc(err.message), 'warn');
         ev.target.disabled = false; ev.target.textContent = 'Yes, give it back';
       }
@@ -407,7 +499,7 @@
       CFG = await api('GET', '/config');
       drawForm();
     } catch (err){
-      if (err.offline) return offline();
+      if (err.trouble) return trouble(err.trouble);
       wrap.innerHTML = '<div class="empty-state"><h3>The booking form could not be loaded</h3><p>' +
         esc(err.message) + '</p></div>';
     }
