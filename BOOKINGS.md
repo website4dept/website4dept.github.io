@@ -632,6 +632,48 @@ because `past` comes from `live` it never reached the archive either. It simply
 vanished. `api_publish_notice` now sets no expiry at all; the upcoming/past split
 is done on the date itself and needs none.
 
+## 8h. The dashboard and the schedule
+
+Two screens that answer the two questions anybody opens the portal with:
+*is anything waiting for me?* and *what is on in the department?*
+
+### Dashboard — `#dash`
+
+The landing page for every role. One view, four renderings; the **server**
+decides what to send, so the permission rules live in one place and the page
+simply draws what arrived.
+
+| Role | Tiles | Lists |
+|---|---|---|
+| **Office** | With you now · Ready to confirm · Waiting on the Head · On today · Next seven days | the queue, and what is ready to confirm |
+| **Head** | For your approval · Approved, with the office · Still with the office · On today · Next seven days | what is waiting for approval |
+| **Faculty / scholar** | Your requests waiting · Your bookings to come · On today · Next seven days | their own requests, and their bookings to come |
+| **Admin** | Bookings on record · With the office · With the Head · On today · Next seven days | no work lists — the admin acts on nothing. A second panel shows the website's figures |
+
+A tile at zero is dimmed rather than hidden, so the screen keeps its shape from
+day to day. Warnings appear at the top when they apply: online booking switched
+off, the Head's approval step switched off, standing approval in force.
+
+`GET /api/bookings/dash` — `api_dash()`. Everything is role-gated there.
+
+### Schedule — `#bkcalendar`
+
+A month of every room in one grid, rather than asking "is the hall free on the
+14th?" room by room. Month arrows, a room filter, a **Today** button, and a day
+panel underneath when a day is selected.
+
+A green dot counts what is confirmed or approved, an amber dot what is still
+being decided. Each day peeks the first two bookings; selecting it lists them
+all.
+
+`GET /api/bookings/schedule?month=YYYY-MM&room=` — `api_schedule()`.
+
+**Who sees the names.** Anybody signed in may see the schedule — it is the same
+information the public booking calendar already shows. But **who asked** for a
+room is held back from ordinary members, exactly as on the public page. The
+office, the Head and the admin see the names. The reply says which it sent:
+`named: true/false`, and `can_act` says whether to offer the link into **Today**.
+
 ## 9. Not in stage 1
 
 These were agreed for later stages:

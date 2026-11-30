@@ -54,28 +54,56 @@ two-step login is how the portal always works).
 
 `try-it.py` prints the three addresses when it finishes. They are:
 
-| Who | Sees |
-|---|---|
-| your address | Admin — everything, including **Rooms & halls** |
-| `office.demo@…` | The office — **Booking requests** and **Today** |
-| `hod.demo@…` | The Head — **Approvals** and the **Standing approval** switch |
+| Who | Sees | Can do |
+|---|---|---|
+| your address | **Admin** — people, students, notices, gallery, forms, import, export, **Rooms & halls**, and **Booking records** | Everything *except* bookings. An admin can read the records but cannot approve, forward or confirm. That is deliberate — two different people touch every booking. |
+| `office.demo@…` | **The office** — Booking requests, Today, Booking records, Forms | Checks and forwards requests, **confirms** bookings, and owns the switch that turns the website's booking form off |
+| `hod.demo@…` | **The Head** — Approvals, Booking requests, Today, Booking records | Approves seminar halls, sets **Standing approval**, and can switch his own approval step off |
 
 ### A whole booking, start to finish
-1. Book a **seminar hall** on the public form. It goes straight to the Head.
-2. Log in as the HoD → **Approvals** → Approve. Watch the confirmation e-mail
-   appear in the terminal — same subject as the first, so mail programs show them
-   as one conversation.
-3. That e-mail contains a **release link**. Paste it into the browser: it asks
+
+Every request goes to the **office first**, whatever the room. This is the part
+most people get wrong when they try it, so follow the order.
+
+1. Book a **seminar hall** on the public form, and under *Is this a seminar?*
+   choose **Special Talk**. Give a title, a speaker and an abstract.
+2. Log in as the **office** → **Booking requests**. The request is waiting there.
+   Press **Check** to see that the room is really free, then **Forward to the
+   Head**.
+3. Log in as the **HoD** → **Approvals** → **Approve**. Nothing is e-mailed to the
+   person who asked yet — watch the terminal and see.
+4. Back as the **office** → the booking is now in **Ready to confirm**. Press
+   **Confirm**. *Now* the confirmation e-mail appears in the terminal, same
+   subject as the first so mail programs thread them together.
+5. That e-mail carries a **release link**. Paste it into the browser — it asks
    before giving the room back.
-4. Log in as the office → **Today** → **Print** to see the sheet for the door.
-5. On a confirmed booking, press **Put on Notice Board**, then look at the home
-   page — the seminar is on the Notice Board and the calendar.
-6. As the HoD → **Standing approval** → tick a room → Save. Book that room again:
-   it is approved the moment it is asked for.
+6. As the office → **Today** → **Publish seminar**. One click, nothing to type.
+   Open **Seminars** in the main menu: the talk is there, with **Add to calendar**.
+7. **Today** → **Print** gives the sheet for the door.
+8. As the HoD → **Standing approval** → tick a room → Save. Book that room again:
+   it is approved the moment the office forwards it.
+
+### Switching online booking off
+As the **office** → **Booking requests** → untick **Online booking form on the
+website**. Open the booking page: the form is gone, replaced by a red notice
+telling people to contact the office — but the availability calendar is still
+there, and the release link from step 5 still works. Tick it again to reopen.
+
+### Forms
+As the **office** → **Forms** → add a PDF or Word file with a title. It appears on
+the public **Forms** page for anyone to download, with no login.
 
 ### Also on the register, so you can book as them
 `scholar.demo@…` (a research scholar) and `student.demo@…` (an M.Sc. student).
 Both use the same domain as the address you gave.
+
+---
+
+### What will look empty, and why
+The seminars page, the notice board and the people pages draw on real data. On a
+fresh demo database the department's 175 people are there (from `people-data.js`)
+but there are no seminars until you publish one in step 6, and no student lists
+until the student files are imported. That is expected, not a fault.
 
 ---
 

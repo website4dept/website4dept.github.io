@@ -4,6 +4,62 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 30 November 2026 (later) — Dashboards and a schedule calendar
+
+### A dashboard for each login
+
+The portal now opens on **Dashboard** for everybody, and each role sees its own
+work. One screen, four versions — the server decides what to send, so nobody can
+see another role's queue by opening the page.
+
+| | Sees |
+|---|---|
+| **Office** | With you now · Ready to confirm · Waiting on the Head · On today · Next seven days, plus the queue and what is ready to confirm |
+| **Head** | For your approval · Approved, with the office · Still with the office · On today · Next seven days, plus what is waiting |
+| **Faculty / scholar** | Your requests waiting · Your bookings to come · What is on in the department |
+| **Admin** | The figures, and the website's own counts. **No work lists** — the admin acts on nothing |
+
+Warnings sit at the top when they apply: online booking switched off, the Head's
+approval step switched off, standing approval in force.
+
+### A schedule calendar
+
+**Schedule** in the menu: a month of every room in one grid, with month arrows, a
+room filter, a Today button and a day panel underneath. Green dot = confirmed or
+approved, amber = still being decided.
+
+Everybody signed in can see it — but **who asked** for a room is held back from
+ordinary members, exactly as on the public booking calendar. The office, the Head
+and the admin see the names.
+
+### Which file does what
+
+| File | What changed |
+|---|---|
+| `backend/bookings.py` | `api_dash()` and `api_schedule()`, both role-gated |
+| `portal/bookings.js` | `viewDash()` and `viewCalendar()`; Dashboard and Schedule put at the top of the menu |
+| `portal/portal.js` | every role now lands on the dashboard; the admin's old Overview is still there as **Full overview** |
+| `portal/portal.css` | the tiles, the compact list, the calendar grid, and the phone layout for all three |
+
+Everything is linked **`?v=44`**.
+
+### Two bugs found while building it
+
+* `api_dash` used `u.get("name")`, but a user row is a `sqlite3.Row`, which has
+  no `.get()`. It returned a 500 for every role. Caught by looking at the screen
+  rather than by a unit test, which had passed a dict.
+* The portal's `fmtDate` prints a time as well, so a booking on `2026-12-09`
+  showed as *Dec 09, 2026, 05:30 AM* — UTC midnight read in Indian time. A plain
+  day is now formatted without a clock.
+
+### Checked
+
+445 checks pass — **28 new**, covering what each role is and is not sent, that a
+faculty member gets no names in the schedule, the room filter, a bad month, and
+that a stranger gets neither screen.
+
+---
+
 ## 30 November 2026 — Seminars
 
 The eleven kinds of seminar, asked for on the booking form, published in one
@@ -85,7 +141,7 @@ The milestone's talk title moves into the description, along with the
 | `style.css`, `portal/portal.css` | the seminar block, the page, the tag in Today |
 | every page's menu | **Seminars** added beside News & Events |
 
-Everything is linked **`?v=43`**.
+Everything is linked **`?v=44`**.
 
 ### Checked
 
@@ -136,7 +192,7 @@ catches images added later as well. The CSP was not weakened to fix this.
 ### Files changed
 
 `portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
-No backend change. Everything is linked **`?v=43`**.
+No backend change. Everything is linked **`?v=44`**.
 
 ### Checked
 
@@ -168,7 +224,7 @@ again to reopen. Nobody else can move it.
 | `backend/test_bookings.py` | 28 new checks. |
 | `BOOKINGS.md` | New sections **8e** and **8f**. |
 
-Everything is linked `?v=43`. Nothing else on the website changed.
+Everything is linked `?v=44`. Nothing else on the website changed.
 
 ### The message
 
@@ -334,7 +390,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=43` |
+| all 17 HTML files | `?v=44` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.
