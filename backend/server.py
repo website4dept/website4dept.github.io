@@ -1780,8 +1780,14 @@ def api_export(req):
                 for f in files:
                     full = os.path.join(root, f)
                     z.write(full, os.path.relpath(full, CFG["site_root"]))
+        # same trap as the command line: say so loudly inside the zip
+        demo = q1("SELECT COUNT(*) c FROM people WHERE data LIKE '%.demo@%'"
+                  " OR data LIKE '%@example.%'")["c"]
+        warn = ("\n*** WARNING ***\nThis export came from a database holding {} demo record(s), "
+                "so people-data.js\nvery likely carries demo e-mail addresses on real people. "
+                "Do NOT upload it.\nExport again from the real portal database.\n".format(demo)) if demo else ""
         z.writestr("README.txt", "Upload these files to the top level of the GitHub repository "
-                                 "(keep the uploads folder as it is). Exported {}.\n".format(iso(now())))
+                                 "(keep the uploads folder as it is). Exported {}.\n{}".format(iso(now()), warn))
     audit(admin["email"], "export", "", "", req.ip)
     return ("RAW", "application/zip", buf.getvalue(),
             [("Content-Disposition", 'attachment; filename="website-data-{}.zip"'.format(now().strftime("%Y%m%d-%H%M")))])
@@ -2646,6 +2652,19 @@ def cli():
         return
     if cmd == "export":
         out = args[1] if len(args) > 1 else CFG["site_root"]
+        # A database built by try-it.py has demo addresses written onto real
+        # people -- the admin's own address on one faculty member, hod.demo@ on
+        # the Head. Exporting from it writes those into people-data.js, which
+        # then goes to the live website. It has happened; refuse it.
+        demo = q1("SELECT COUNT(*) c FROM people WHERE data LIKE '%.demo@%'"
+                  " OR data LIKE '%@example.%'")["c"]
+        if demo and "--force" not in args:
+            print("REFUSED: this database holds {} demo record(s) -- it looks like one\n"
+                  "         try-it.py made. Exporting would write demo e-mail addresses\n"
+                  "         into people-data.js and on to the live site.\n\n"
+                  "         Export from the real portal database instead. If you are\n"
+                  "         certain, repeat the command with --force.".format(demo))
+            return
         with open(os.path.join(out, "people-data.js"), "w", encoding="utf-8") as f:
             f.write(people_js())
         with open(os.path.join(out, "notices-data.js"), "w", encoding="utf-8") as f:
