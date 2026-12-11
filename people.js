@@ -358,13 +358,19 @@
       r.push(row(pf ? 'Project' : 'Research area', p.topic ? esc(p.topic) : (area || '—')));
       if (!pf || p.roll) r.push(row('Roll no.', p.roll ? esc(p.roll) : '—'));
       r.push(row('Office address', p.office ? esc(p.office) : '—'));
+      // A scholar's own page used to stop at the office address, so a Google
+      // Scholar or ResearchGate page on file was stored and never shown. The
+      // same two rows the faculty pages use are added here.
+      if (p.website) r.push(row('Website', link(p.website, 'Personal page ↗')));
+      if (p.cv) r.push(row('CV', link(p.cv, 'Download ↗')));
       head.innerHTML =
         '<div class="profile-head-grid">' + photoHTML(p, 'profile-photo') +
           '<div><div class="eyebrow">' + (pf ? 'Project Fellow' : 'Research Scholar') + '</div><h2>' + esc(p.name) + '</h2>' +
           '<p class="profile-title">' + (pf ? esc(p.designation || 'Project Fellow') : 'Ph.D. Scholar') + ', Department of Mathematics</p></div></div>';
       body.innerHTML =
         '<div class="profile-layout"><div class="profile-main"><div class="surface">' +
-          '<h3>' + (pf ? 'Fellow details' : 'Scholar details') + '</h3><ul class="profile-contact scholar-simple">' + r.join('') + '</ul></div>' +
+          '<h3>' + (pf ? 'Fellow details' : 'Scholar details') + '</h3><ul class="profile-contact scholar-simple">' + r.join('') + '</ul>' +
+          scholarLinks(p) + '</div>' +
           '<p class="profile-back"><a class="link-arrow" href="people.html#' + esc(p.id) + '">← Back to people directory</a></p></div></div>';
       return;
     }

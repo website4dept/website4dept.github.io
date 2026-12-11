@@ -4,6 +4,57 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 11 December 2026 — The 101 research scholars
+
+The team's collected file imported, after converting it to the shape the site
+reads.
+
+### What had to change in the file
+
+| The team wrote | The site reads | Why |
+|---|---|---|
+| `google_scholar` | `links.scholar` | the eight profile links live inside `links` |
+| `researchgate` | `links.researchgate` | same |
+| `orcid`: `0009-0004-9418-2462` | `links.orcid`: `https://orcid.org/0009-…` | a link has to be a URL |
+| `personal_website` | `website` (top level) | the personal site is **not** inside `links` |
+| `areas`: "Pure Mathematics" | one of the fourteen area ids | anything else is silently dropped |
+| `status`: "submitted" | `status`: "current" | not a status the site knows; moved into the designation |
+
+The fourteen area ids were worked out from each person's own `topic`, not from
+the five broad groupings — every one of the 101 matched a rule, none needed
+guessing.
+
+### Result
+
+101 records: **96 updated, 5 new profiles, 0 rejected.** Of those, 49 carry at
+least one research-profile link and 26 a personal website.
+
+### Scholar pages now show their links
+
+Until today a research scholar's page stopped at the office address, so the 141
+links the team collected would have been stored and never displayed. The same
+**Research profiles** row and **Website** line the faculty pages use are now on
+the scholar pages too.
+
+### A contaminated export, caught before it shipped
+
+Exporting `people-data.js` from a database that `try-it.py` had seeded wrote the
+demo addresses `demo@gmail.com` and `hod.demo@gmail.com` onto Ratna Dutta and
+Adrijit Goswami. Rebuilt from a clean database. **Never run the export against a
+database made by `try-it.py`.**
+
+### Two test fixes this forced, both worth having
+
+`test_public.py` assumed the register was empty and that one named scholar had
+one named supervisor. Both became false the moment real data arrived. The suite
+now empties the register itself, owns the scholar it tests with, and counts the
+faculty-without-address figure instead of hard-coding 38. It can no longer be
+broken by an import.
+
+Everything is linked **`?v=47`**. 445 checks pass.
+
+---
+
 ## 30 November 2026 (evening) — One question, not two
 
 You spotted that **"Purpose"** and **"Is this a seminar?"** were
@@ -46,7 +97,7 @@ reach the Seminars page. It now asks the same single question, the same way.
 The field is now labelled simply **Purpose**, on both forms. It matches the
 column heading already used in *My requests* and in the office queue.
 
-Everything is linked **`?v=46`**. 445 checks still pass.
+Everything is linked **`?v=47`**. 445 checks still pass.
 
 ---
 
@@ -87,7 +138,7 @@ and the admin see the names.
 | `portal/portal.js` | every role now lands on the dashboard; the admin's old Overview is still there as **Full overview** |
 | `portal/portal.css` | the tiles, the compact list, the calendar grid, and the phone layout for all three |
 
-Everything is linked **`?v=46`**.
+Everything is linked **`?v=47`**.
 
 ### Two bugs found while building it
 
@@ -187,7 +238,7 @@ The milestone's talk title moves into the description, along with the
 | `style.css`, `portal/portal.css` | the seminar block, the page, the tag in Today |
 | every page's menu | **Seminars** added beside News & Events |
 
-Everything is linked **`?v=46`**.
+Everything is linked **`?v=47`**.
 
 ### Checked
 
@@ -238,7 +289,7 @@ catches images added later as well. The CSP was not weakened to fix this.
 ### Files changed
 
 `portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
-No backend change. Everything is linked **`?v=46`**.
+No backend change. Everything is linked **`?v=47`**.
 
 ### Checked
 
@@ -270,7 +321,7 @@ again to reopen. Nobody else can move it.
 | `backend/test_bookings.py` | 28 new checks. |
 | `BOOKINGS.md` | New sections **8e** and **8f**. |
 
-Everything is linked `?v=46`. Nothing else on the website changed.
+Everything is linked `?v=47`. Nothing else on the website changed.
 
 ### The message
 
@@ -436,7 +487,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=46` |
+| all 17 HTML files | `?v=47` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.
