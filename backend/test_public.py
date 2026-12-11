@@ -66,13 +66,38 @@ def code_from_outbox():
         if m: return m.group(1)
     return None
 
+def clear_all_emails():
+    """Empty the register, whatever the seed data happens to hold.
+
+    people-data.js is real departmental data and gains e-mail addresses every
+    time the office imports a batch. These tests check what happens BEFORE any
+    address is loaded, so they have to create that state rather than assume it.
+    """
+    for row in server.q("SELECT id FROM people").fetchall():
+        p = server.get_person(row["id"])
+        if p.get("email"):
+            p["email"] = ""
+            server.q("UPDATE people SET data=? WHERE id=?", (json.dumps(p), row["id"]))
+    server.q("DELETE FROM contacts")
+
+
 # ---------------------------------------------------------------- the register
+clear_all_emails()
 print("\n--- before any addresses are loaded ---")
 s, d = call("GET", "/api/bookings/open/config")
 check("the form loads", s == 200 and len(d["rooms"]) > 0, s)
 check("but says the register is empty", d["register_ready"] is False, d.get("register_ready"))
 check("it offers the faculty list for the advisor box", len(d["faculty"]) == 40, len(d["faculty"]))
 check("and flags which faculty have no address", all(f["has_email"] is False for f in d["faculty"]), d["faculty"][:1])
+
+# A scholar the suite owns, so a real import can never move her supervisor and
+# break these checks.
+server.q("INSERT OR REPLACE INTO people(id,data) VALUES(?,?)",
+         ("test-scholar", json.dumps({
+             "id": "test-scholar", "name": "Mou Jana", "type": "scholar",
+             "designation": "Ph.D. Scholar", "status": "current",
+             "supervisor": "adrijit-goswami", "roll": "21MA91R05",
+             "email": "", "topic": "Optimisation", "areas": []})))
 
 D = (server.now() + server.timedelta(days=12)).strftime("%Y-%m-%d")
 form = {"name": "Mou Jana", "email": "mou.jana@iitkgp.ac.in", "roll": "21MA91R05", "phone": "9876543210",
@@ -85,7 +110,7 @@ check("nobody can book yet", s == 403 and "not been loaded" in d.get("error", ""
 print("\n--- addresses imported (as the JSON upload will do) ---")
 set_email("ratna-dutta", "ratna@maths.iitkgp.ac.in")
 set_email("adrijit-goswami", "goswami@maths.iitkgp.ac.in")
-set_email("mou-jana", "mou.jana@iitkgp.ac.in")
+set_email("test-scholar", "mou.jana@iitkgp.ac.in")
 set_email("akshay-murmu", "akshay@maths.iitkgp.ac.in")
 server.q("INSERT OR REPLACE INTO contacts(name,email,grp) VALUES(?,?,?)",
          ("Arjun Sen", "arjun.sen@kgpian.iitkgp.ac.in", "msc-2025"))
@@ -221,7 +246,12 @@ s, d = call("GET", "/api/bookings/queue", sid="sidoffice", csrf="csidoffice")
 check("the office sees website requests too", s == 200 and any(x.get("source") == "public" for x in d["queue"] + d["upcoming"]),
       [x.get("source") for x in d["queue"]])
 check("with roll number and phone", any(x.get("roll") for x in d["queue"] + d["upcoming"]), d["queue"][:1])
-check("it lists faculty with no address on file", len(d.get("no_address", [])) == 38, len(d.get("no_address", [])))
+# counted, not hard-coded: the number changes with every address the office imports
+_want = server.q1("SELECT COUNT(*) c FROM people WHERE json_extract(data,'$.type')='faculty'"
+                  " AND IFNULL(json_extract(data,'$.email'),'')=''"
+                  " AND IFNULL(json_extract(data,'$.status'),'current')='current'")["c"]
+check("it lists faculty with no address on file", len(d.get("no_address", [])) == _want,
+      (len(d.get("no_address", [])), _want))
 s, d2 = call("GET", "/api/bookings/public", query="from=" + D)
 check("the public feed never carries the phone number", "9123456780" not in json.dumps(d2))
 
