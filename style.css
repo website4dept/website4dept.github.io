@@ -1543,3 +1543,29 @@ h1,h2,h3,h4{font-weight:700}
   .sem-title{font-size:16.5px}
   .sem-tools .btn{width:100%}
 }
+
+/* =====================================================================
+   Research profiles  —  icons in the pills
+   =====================================================================
+   The row sits where it always has, under the publications on a faculty page
+   and under the details on a scholar's. Each pill now carries the service's
+   icon instead of its name; the name is still read out by a screen reader
+   and shown as the tooltip.
+
+   These are ORIGINAL pictograms, not the services' own brand marks -- those
+   are trademarks this site cannot ship copies of. assets/icons/README.md
+   says how to swap in the official files if the department wants to.
+   ===================================================================== */
+.pill-icons{gap:10px}
+.pill-icon{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;
+  padding:0;position:relative}
+.pill-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.pill-icon img{width:22px;height:22px;display:block}
+/* the name is for screen readers and the tooltip, not for the eye */
+.plink-name{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media(max-width:640px){
+  .pill-icon{width:42px;height:42px}
+  .pill-icon svg,.pill-icon img{width:20px;height:20px}
+}

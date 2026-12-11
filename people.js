@@ -292,15 +292,81 @@
            '</div>' + scholarLinks(p);
   }
 
+  /* =====================================================================
+     The profile link row  —  icons only, top right beside the name
+     =====================================================================
+     One row on every profile: faculty, scholars, postdocs, project staff.
+
+     These are ORIGINAL pictograms, not the services' own brand marks. Their
+     logos are trademarked and this site cannot ship copies of them; linking
+     to someone else's copy would also break the moment that site changes it,
+     and would tell them who is reading our pages.
+
+     If the department would rather use the official marks, download each one
+     from the service's own brand page into assets/icons/ as scholar.svg,
+     orcid.svg, researchgate.svg, scopus.svg, mathscinet.svg, dblp.svg,
+     arxiv.svg, linkedin.svg, website.svg, cv.svg -- then set
+     window.DEPT_SITE.profile_icons = "assets/icons/" in site-config.js and
+     the files are used instead of these. Nothing else changes.
+
+     Every icon carries a title and an aria-label, so the name is read out by
+     a screen reader and shown on hover. ------------------------------------ */
+  const GLYPHS = {
+    // a globe
+    website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"/>',
+    // a mortar board
+    scholar: '<path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11.5V16c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4.5"/>',
+    // a ringed identifier badge
+    orcid: '<circle cx="12" cy="12" r="9"/><path d="M12 8.2v.1M12 11v5.2"/>',
+    // linked nodes
+    researchgate: '<circle cx="7" cy="17" r="2.4"/><circle cx="17" cy="17" r="2.4"/><circle cx="12" cy="6.5" r="2.4"/><path d="M8.6 15.1 10.8 8.7M15.4 15.1 13.2 8.7M9.4 17h5.2"/>',
+    // a magnifier over a page
+    scopus: '<path d="M6 3h8l4 4v6"/><path d="M14 3v4h4"/><circle cx="13" cy="16" r="4"/><path d="m16 19 3 3"/>',
+    // a sigma in a frame
+    mathscinet: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M15 8H9l3.4 4L9 16h6"/>',
+    // stacked records
+    dblp: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/><path d="M5 11v5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-5"/>',
+    // a preprint page
+    arxiv: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15.5h6M9 19h3"/>',
+    // a person on a card
+    linkedin: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="10" r="2.3"/><path d="M8 17c0-2.2 1.8-3.4 4-3.4s4 1.2 4 3.4"/>',
+    // a page with a download arrow
+    cv: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M12 11v5.5m0 0 2-2m-2 2-2-2"/>'
+  };
+
+  const PROFILE_LINKS = [
+    ['website',      'Personal website'],
+    ['scholar',      'Google Scholar'],
+    ['orcid',        'ORCID'],
+    ['researchgate', 'ResearchGate'],
+    ['scopus',       'Scopus'],
+    ['mathscinet',   'MathSciNet'],
+    ['dblp',         'DBLP'],
+    ['arxiv',        'arXiv'],
+    ['linkedin',     'LinkedIn'],
+    ['cv',           'Curriculum vitae']
+  ];
+
+  /* The Research profiles row, where it has always been -- in the body, under
+     the publications on a faculty page and under the details on a scholar's.
+     The only change is inside the pill: the service's icon rather than its
+     name. The name is still there for a screen reader and as the tooltip. */
   function scholarLinks(p){
     const L = p.links || {};
-    const items = [
-      ['scholar', 'Google Scholar'], ['orcid', 'ORCID'], ['scopus', 'Scopus'], ['mathscinet', 'MathSciNet'],
-      ['dblp', 'DBLP'], ['researchgate', 'ResearchGate'], ['arxiv', 'arXiv'], ['linkedin', 'LinkedIn']
-    ].filter(([k]) => L[k]);
+    const items = PROFILE_LINKS.filter(([k]) => k !== 'website' && k !== 'cv' && L[k]);
     if (!items.length) return '';
-    return block('Research profiles', '<div class="pill-row">' + items.map(([k, n]) => '<a class="pill" href="' + esc(L[k]) + '" target="_blank" rel="noopener noreferrer">' + n + ' ↗</a>').join('') + '</div>');
+    const dir = (window.DEPT_SITE && window.DEPT_SITE.profile_icons) || '';
+    return block('Research profiles',
+      '<div class="pill-row pill-icons">' + items.map(([k, name]) =>
+        '<a class="pill pill-icon" href="' + esc(L[k]) + '" target="_blank" ' +
+        'rel="noopener noreferrer" title="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+          (dir
+            ? '<img src="' + esc(dir + k + '.svg') + '" alt="" width="22" height="22">'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + GLYPHS[k] + '</svg>') +
+          '<span class="plink-name">' + esc(name) + '</span>' +
+        '</a>').join('') + '</div>');
   }
+
 
   function renderProfile(){
     const head = document.getElementById('profileHead');
@@ -358,9 +424,6 @@
       r.push(row(pf ? 'Project' : 'Research area', p.topic ? esc(p.topic) : (area || '—')));
       if (!pf || p.roll) r.push(row('Roll no.', p.roll ? esc(p.roll) : '—'));
       r.push(row('Office address', p.office ? esc(p.office) : '—'));
-      // A scholar's own page used to stop at the office address, so a Google
-      // Scholar or ResearchGate page on file was stored and never shown. The
-      // same two rows the faculty pages use are added here.
       if (p.website) r.push(row('Website', link(p.website, 'Personal page ↗')));
       if (p.cv) r.push(row('CV', link(p.cv, 'Download ↗')));
       head.innerHTML =

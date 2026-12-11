@@ -4,6 +4,60 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 11 December 2026 (later) — Icons in the Research profiles row
+
+The row stays exactly where it was, under the publications on a faculty page
+and under the details on a scholar's. Each pill now carries the service's icon
+instead of its name.
+
+The name has not gone: it is the pill's tooltip and what a screen reader reads
+out, so nothing is lost for anyone who cannot tell the icons apart.
+
+### Why they are not the real logos
+
+Google Scholar, ORCID, ResearchGate, Scopus, LinkedIn and the rest are
+trademarks, and this site cannot ship copies of them. Linking to someone else's
+copy would break the day that site changes it, and would tell that company who
+reads our pages.
+
+So these are original pictograms: a globe, a mortar board, linked nodes, a
+sigma, stacked records, and so on.
+
+**If the department wants the official marks**, it is two steps, written up in
+`assets/icons/README.md`: download each one from the service's own brand page
+into `assets/icons/` with a fixed name, then add one line to `site-config.js`:
+
+```js
+profile_icons: "assets/icons/",
+```
+
+Every profile then uses those files instead. Remove the line and it goes back.
+Check each service's terms first — some do not allow their mark on a third-party
+site at all.
+
+### A guard against a mistake I made twice
+
+Exporting `people-data.js` from a database that `try-it.py` seeded writes the
+demo addresses onto real people — `demo@gmail.com` onto a professor,
+`hod.demo@` onto the Head — and from there to the live website.
+
+`python server.py export` now **refuses** to run when the database holds demo
+records, and says why. `--force` overrides it. The portal's own export zip
+carries the same warning in its README when it applies.
+
+### Which file does what
+
+| File | What changed |
+|---|---|
+| `people.js` | `GLYPHS` and `PROFILE_LINKS`; `scholarLinks()` renders icons |
+| `style.css` | `.pill-icon` and the visually-hidden name |
+| `backend/server.py` | the export guard, on the command line and in the zip |
+| `assets/icons/README.md` | **new** — how to swap in official marks |
+
+Everything is linked **`?v=48`**. 445 checks pass.
+
+---
+
 ## 11 December 2026 — The 101 research scholars
 
 The team's collected file imported, after converting it to the shape the site
@@ -51,7 +105,7 @@ now empties the register itself, owns the scholar it tests with, and counts the
 faculty-without-address figure instead of hard-coding 38. It can no longer be
 broken by an import.
 
-Everything is linked **`?v=47`**. 445 checks pass.
+Everything is linked **`?v=48`**. 445 checks pass.
 
 ---
 
@@ -97,7 +151,7 @@ reach the Seminars page. It now asks the same single question, the same way.
 The field is now labelled simply **Purpose**, on both forms. It matches the
 column heading already used in *My requests* and in the office queue.
 
-Everything is linked **`?v=47`**. 445 checks still pass.
+Everything is linked **`?v=48`**. 445 checks still pass.
 
 ---
 
@@ -138,7 +192,7 @@ and the admin see the names.
 | `portal/portal.js` | every role now lands on the dashboard; the admin's old Overview is still there as **Full overview** |
 | `portal/portal.css` | the tiles, the compact list, the calendar grid, and the phone layout for all three |
 
-Everything is linked **`?v=47`**.
+Everything is linked **`?v=48`**.
 
 ### Two bugs found while building it
 
@@ -238,7 +292,7 @@ The milestone's talk title moves into the description, along with the
 | `style.css`, `portal/portal.css` | the seminar block, the page, the tag in Today |
 | every page's menu | **Seminars** added beside News & Events |
 
-Everything is linked **`?v=47`**.
+Everything is linked **`?v=48`**.
 
 ### Checked
 
@@ -289,7 +343,7 @@ catches images added later as well. The CSP was not weakened to fix this.
 ### Files changed
 
 `portal/portal.css`, `style.css`, `people.js`, `students.js`, `portal/portal.js`.
-No backend change. Everything is linked **`?v=47`**.
+No backend change. Everything is linked **`?v=48`**.
 
 ### Checked
 
@@ -321,7 +375,7 @@ again to reopen. Nobody else can move it.
 | `backend/test_bookings.py` | 28 new checks. |
 | `BOOKINGS.md` | New sections **8e** and **8f**. |
 
-Everything is linked `?v=47`. Nothing else on the website changed.
+Everything is linked `?v=48`. Nothing else on the website changed.
 
 ### The message
 
@@ -487,7 +541,7 @@ asked. The office still decides — first in the queue is information, not a rul
 | `portal/portal.css` | the rivals block, the reason field, the asked-on line |
 | `backend/test_bookings.py` | **202 checks** (was 165) — 37 new, covering every rule above |
 | `BOOKINGS.md`, `HOW-TO-UPDATE.md` | rewritten to match |
-| all 17 HTML files | `?v=47` |
+| all 17 HTML files | `?v=48` |
 
 Unchanged, as you said: who may book, the office checklist, the office
 "confirm as soon as the HoD approves" switch, and every e-mail.
