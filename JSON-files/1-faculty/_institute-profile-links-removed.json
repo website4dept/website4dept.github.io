@@ -1,0 +1,207 @@
+{
+  "_note": "The IIT KGP institute profile links that used to appear on faculty pages as 'Institute - IIT KGP profile'. Removed on 11 December 2026 at the department's request; personal pages will be supplied instead. Kept here only so the links are not lost. To restore one, put its value back in the person's 'profile' field from the portal (admin only).",
+  "removed_on": "2026-12-11",
+  "count": 40,
+  "faculty": [
+    {
+      "id": "adrijit-goswami",
+      "name": "Adrijit Goswami",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-goswami"
+    },
+    {
+      "id": "aniket-biswas",
+      "name": "Aniket Biswas",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-aniket.biswas"
+    },
+    {
+      "id": "apurba-das",
+      "name": "Apurba Das",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-apurbadas348"
+    },
+    {
+      "id": "arindam-banerjee",
+      "name": "Arindam Banerjee",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-123.arindam"
+    },
+    {
+      "id": "bappaditya-bhowmik",
+      "name": "Bappaditya Bhowmik",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-bappaditya"
+    },
+    {
+      "id": "bodhayan-roy",
+      "name": "Bodhayan Roy",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-broy"
+    },
+    {
+      "id": "buddhananda-banerjee",
+      "name": "Buddhananda Banerjee",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-bbanerjee"
+    },
+    {
+      "id": "chandal-nahak",
+      "name": "Chandal Nahak",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-cnahak"
+    },
+    {
+      "id": "debapriya-biswas",
+      "name": "Debapriya Biswas",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-priya"
+    },
+    {
+      "id": "debjani-chakraborty",
+      "name": "Debjani Chakraborty",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-debjani"
+    },
+    {
+      "id": "dipankar-ghosh",
+      "name": "Dipankar Ghosh",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-dipankar"
+    },
+    {
+      "id": "firoj-sk",
+      "name": "Firoj Sk",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-U1h3K1hmVkphcWRkcGZTeFAwMEE5Zz09"
+    },
+    {
+      "id": "g-p-raja-sekhar",
+      "name": "G P Raja Sekhar",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-rajas"
+    },
+    {
+      "id": "geetanjali-panda",
+      "name": "Geetanjali Panda",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-geetanjali"
+    },
+    {
+      "id": "gnaneshwar-nelakanti",
+      "name": "Gnaneshwar Nelakanti",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-gnanesh"
+    },
+    {
+      "id": "hari-shankar-mahato",
+      "name": "Hari Shankar Mahato",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-hsmahato"
+    },
+    {
+      "id": "husney-parvez-sarwar",
+      "name": "Husney Parvez Sarwar",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-parvez"
+    },
+    {
+      "id": "kamalakshya-mahatab",
+      "name": "Kamalakshya Mahatab",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-kamalakshya"
+    },
+    {
+      "id": "koeli-ghoshal",
+      "name": "Koeli Ghoshal",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-koeli"
+    },
+    {
+      "id": "mithun-bhowmik",
+      "name": "Mithun Bhowmik",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-mithun"
+    },
+    {
+      "id": "mousumi-mandal",
+      "name": "Mousumi Mandal",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-mousumi"
+    },
+    {
+      "id": "nabakumar-jana",
+      "name": "Nabakumar Jana",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-nabakumarjana"
+    },
+    {
+      "id": "naveen-kumar-garg",
+      "name": "Naveen Kumar Garg",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-gargnk"
+    },
+    {
+      "id": "nitin-gupta",
+      "name": "Nitin Gupta",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-nitin.gupta"
+    },
+    {
+      "id": "p-v-s-n-murthy",
+      "name": "P V S N Murthy",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-pvsnm"
+    },
+    {
+      "id": "pawan-kumar",
+      "name": "Pawan Kumar",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-pawan"
+    },
+    {
+      "id": "prateep-chakraborty",
+      "name": "Prateep Chakraborty",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-prateep"
+    },
+    {
+      "id": "pratima-panigrahi",
+      "name": "Pratima Panigrahi",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-pratima"
+    },
+    {
+      "id": "rajni-kant-pandey",
+      "name": "Rajni Kant Pandey",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-rkp"
+    },
+    {
+      "id": "ramakrishna-nanduri",
+      "name": "Ramakrishna Nanduri",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-nanduri"
+    },
+    {
+      "id": "ratna-dutta",
+      "name": "Ratna Dutta",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-ratna"
+    },
+    {
+      "id": "rupanwita-gayen",
+      "name": "Rupanwita Gayen",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-rupanwita"
+    },
+    {
+      "id": "somesh-kumar",
+      "name": "Somesh Kumar",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-smsh"
+    },
+    {
+      "id": "somnath-bhattacharyya",
+      "name": "Somnath Bhattacharyya",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-somnath"
+    },
+    {
+      "id": "soumitra-ghara",
+      "name": "Soumitra Ghara",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-soumitra"
+    },
+    {
+      "id": "soumyarup-banerjee",
+      "name": "Soumyarup Banerjee",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-soumyarup"
+    },
+    {
+      "id": "sourav-mukhopadhyay",
+      "name": "Sourav Mukhopadhyay",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-sourav"
+    },
+    {
+      "id": "swanand-ravindra-khare",
+      "name": "Swanand Ravindra Khare",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-srkhare"
+    },
+    {
+      "id": "swarup-kumar-panda",
+      "name": "Swarup Kumar Panda",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-spanda"
+    },
+    {
+      "id": "t-raja-sekhar",
+      "name": "T Raja Sekhar",
+      "profile": "https://www.iitkgp.ac.in/department/MA/faculty/ma-trajasekhar"
+    }
+  ]
+}

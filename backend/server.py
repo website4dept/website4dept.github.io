@@ -333,11 +333,23 @@ def init_db(verbose=True):
     db().executescript(SCHEMA)
     for _mod in EXTENSIONS:                      # BOOKING SYSTEM: its tables
         _mod.init_db()
-    if q1("SELECT COUNT(*) c FROM people")["c"] == 0:
-        src = os.path.join(CFG["site_root"], "people-data.js")
-        if os.path.exists(src):
-            areas, people = parse_people_js(src)
+    src = os.path.join(CFG["site_root"], "people-data.js")
+    first_run = q1("SELECT COUNT(*) c FROM people")["c"] == 0
+
+    # The list of research areas is part of the SITE, not of the database: nothing
+    # in the portal edits it, and a new area arrives by editing people-data.js and
+    # research.html together. So it is re-read on every start, not only on the
+    # first one. Without this, an area added after the portal went live would never
+    # reach the database, and every pill using it would quietly disappear --
+    # people.js drops any area id the list does not know.
+    if os.path.exists(src):
+        areas, people = parse_people_js(src)
+        if areas and areas != get_setting("areas", {}):
             set_setting("areas", areas)
+            if verbose:
+                print("Research areas refreshed from people-data.js ({} areas)".format(len(areas)))
+
+        if first_run:
             for i, p in enumerate(people):
                 q("INSERT OR IGNORE INTO people(id,data,sort,updated,updated_by) VALUES(?,?,?,?,?)",
                   (p["id"], json.dumps(p, ensure_ascii=False), i, iso(now()), "import"))
