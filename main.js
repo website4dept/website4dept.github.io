@@ -12,6 +12,7 @@ const pages = [
   {name:'Research › Fluid Dynamics',url:'research.html#fluid-dynamics',words:'fluid dynamics biofluid microfluidics turbulence water waves porous media'},
   {name:'Research › Differential & Integral Equations',url:'research.html#differential-equations',words:'differential integral equations pde conservation laws boundary value homogenisation'},
   {name:'Research › Optimization & Operations Research',url:'research.html#optimisation',words:'optimisation optimization operations research fuzzy inventory decision'},
+  {name:'Research › Matrix Theory & Linear Algebra',url:'research.html#linear-algebra',words:'matrix theory linear algebra numerical computational eigenvalue linear systems'},
   {name:'Research › Probability & Statistics',url:'research.html#probability-statistics',words:'probability statistics inference reliability data analysis'},
   {name:'Research › Statistical Inference',url:'research.html#statistical-inference',words:'statistical inference estimation classification clinical trials surrogate'},
   {name:'Research › Applied Probability',url:'research.html#stochastic-processes',words:'applied probability stochastic orders processes'},

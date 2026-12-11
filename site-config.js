@@ -7,6 +7,8 @@
    shortcuts      the quick-link list (ERP, Zimbra, Gmail, calendars …)
    social         the DEPARTMENT's own pages. Leave "" until the page exists:
                   an empty entry is shown dimmed and does not link anywhere.
+   profile_icons  folder holding the official Google Scholar / ORCID / …
+                  logos used on profile pages. See assets/icons/README.md.
    ===================================================================== */
 window.DEPT_SITE = {
   name: "Department of Mathematics",
@@ -21,6 +23,17 @@ window.DEPT_SITE = {
   office_phone_2: "+91-3222-282700",
   fax: "+91-3222-255303",
   email: "office@maths.iitkgp.ac.in",
+
+  /* ---------------------------------------------------------------------
+     Research-profile logos  (Google Scholar, ORCID, ResearchGate, Scopus,
+     MathSciNet, DBLP, arXiv, LinkedIn)
+     ---------------------------------------------------------------------
+     Drop the official .svg files into the folder named here and they appear
+     on every profile page. Any logo you have not added yet falls back to the
+     site's own pictogram, so the page never shows a broken image.
+     assets/icons/README.md lists the file names and where to download each.
+     Set this to "" to go back to the pictograms everywhere. */
+  profile_icons: "assets/icons/",
 
   // bottom strip of the footer: copyright holder + web-team contact
   webteam: { name: "WebTeam@MathsDeptIITKGP", email: "webmathsiitkgp@gmail.com" },

@@ -1561,11 +1561,31 @@ h1,h2,h3,h4{font-weight:700}
   padding:0;position:relative}
 .pill-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;
   stroke-linecap:round;stroke-linejoin:round}
-.pill-icon img{width:22px;height:22px;display:block}
+/* The logo keeps its own proportions: height is fixed, width follows. */
+.pill-icon img{height:22px;width:auto;display:block}
+
+/* A wordmark logo (Scopus, DBLP, MathSciNet) is far wider than it is tall, so
+   its pill stretches instead of squeezing the logo. people.js measures the
+   file after it loads and adds .pill-wide -- nothing to set by hand. */
+.pill-icon.pill-wide{width:auto;min-width:46px;padding:0 10px}
+.pill-icon.pill-wide img{height:28px;max-width:96px}
+
+/* Each profile pill holds the official logo AND the original pictogram.
+   .has-img  -- site-config.js names a profile_icons folder, so an <img> was
+                written into the pill and the pictogram stays out of sight.
+   .icon-missing -- that .svg file is not there; people.js removed the broken
+                <img> and the pictogram takes over. Nothing ever shows as a
+                broken image, so the logos can be added one at a time. */
+.pill-icon .plink-glyph{display:block}
+.pill-icon.has-img .plink-glyph{display:none}
+.pill-icon.has-img.icon-missing .plink-glyph{display:block}
 /* the name is for screen readers and the tooltip, not for the eye */
 .plink-name{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
   clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media(max-width:640px){
   .pill-icon{width:42px;height:42px}
-  .pill-icon svg,.pill-icon img{width:20px;height:20px}
+  .pill-icon svg{width:20px;height:20px}
+  .pill-icon img{height:20px}
+  .pill-icon.pill-wide{width:auto;min-width:42px;padding:0 8px}
+  .pill-icon.pill-wide img{height:25px;max-width:82px}
 }

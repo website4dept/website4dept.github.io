@@ -48,10 +48,52 @@
   document.addEventListener('error', function (ev){
     const img = ev.target;
     if (!img || img.tagName !== 'IMG') return;
+
+    /* A profile logo in assets/icons/. The folder is written as .svg files,
+       so try that first; a .png of the same name is accepted next, for a logo
+       only published as an image. If neither is there, drop the <img> and let
+       the original pictogram behind it show through -- a service whose logo
+       has not been added still gets an icon, never a broken image. */
+    if (img.classList.contains('plink-img')){
+      if (/\.svg$/i.test(img.getAttribute('src') || '')){
+        img.setAttribute('src', img.getAttribute('src').replace(/\.svg$/i, '.png'));
+        return;
+      }
+      const pill = img.closest('.pill-icon');
+      if (pill) pill.classList.add('icon-missing');
+      img.remove();
+      return;
+    }
+
     const box = img.closest('[data-initials]');
     if (!box) return;
     box.classList.add('no-photo');
     img.remove();
+  }, true);
+
+  /* ---------------------------------------------------------------
+     Wordmark logos get a wider pill
+     ---------------------------------------------------------------
+     Some services publish a square mark (Google Scholar, ORCID,
+     ResearchGate) and others only a wordmark (Scopus, DBLP, MathSciNet),
+     which would be squeezed to an unreadable smudge in a square slot.
+
+     Rather than cropping anyone's logo -- several of these may not be
+     altered under their owner's terms -- the pill measures the file once it
+     has loaded and stretches to fit a wide one. Any logo added later is
+     laid out correctly with nothing to configure.
+
+     "load" does not bubble, so it is caught on the way down, as with the
+     "error" listener above. --------------------------------------------- */
+  document.addEventListener('load', function (ev){
+    const img = ev.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (!img.classList.contains('plink-img')) return;
+    if (!img.naturalHeight) return;
+    if (img.naturalWidth / img.naturalHeight > 1.35){
+      const pill = img.closest('.pill-icon');
+      if (pill) pill.classList.add('pill-wide');
+    }
   }, true);
 
   // photo with automatic fallback to initials when the image file is missing
@@ -297,17 +339,24 @@
      =====================================================================
      One row on every profile: faculty, scholars, postdocs, project staff.
 
-     These are ORIGINAL pictograms, not the services' own brand marks. Their
-     logos are trademarked and this site cannot ship copies of them; linking
-     to someone else's copy would also break the moment that site changes it,
-     and would tell them who is reading our pages.
+     TO USE THE OFFICIAL LOGOS:  put the file in assets/icons/ and reload.
+     That is the whole job -- site-config.js already points there. Name each
+     file after the service:
 
-     If the department would rather use the official marks, download each one
-     from the service's own brand page into assets/icons/ as scholar.svg,
-     orcid.svg, researchgate.svg, scopus.svg, mathscinet.svg, dblp.svg,
-     arxiv.svg, linkedin.svg, website.svg, cv.svg -- then set
-     window.DEPT_SITE.profile_icons = "assets/icons/" in site-config.js and
-     the files are used instead of these. Nothing else changes.
+         scholar.svg  orcid.svg  researchgate.svg  scopus.svg
+         mathscinet.svg  dblp.svg  arxiv.svg  linkedin.svg
+
+     assets/icons/README.md says where to download each one. Add them one at
+     a time if you like: every pill below holds BOTH the official logo and
+     the pictogram, and the pictogram is shown only when the .svg file is
+     missing (see the "error" listener near the top of this file). So a
+     service you have not got round to yet still shows an icon, never a
+     broken image.
+
+     The pictograms below are ORIGINAL drawings, not the services' brand
+     marks -- this site cannot ship copies of trademarked logos, and loading
+     them from somebody else's server would break whenever that server
+     changed and would tell them who reads our pages.
 
      Every icon carries a title and an aria-label, so the name is read out by
      a screen reader and shown on hover. ------------------------------------ */
@@ -358,11 +407,15 @@
     const dir = (window.DEPT_SITE && window.DEPT_SITE.profile_icons) || '';
     return block('Research profiles',
       '<div class="pill-row pill-icons">' + items.map(([k, name]) =>
-        '<a class="pill pill-icon" href="' + esc(L[k]) + '" target="_blank" ' +
-        'rel="noopener noreferrer" title="' + esc(name) + '" aria-label="' + esc(name) + '">' +
-          (dir
-            ? '<img src="' + esc(dir + k + '.svg') + '" alt="" width="22" height="22">'
-            : '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + GLYPHS[k] + '</svg>') +
+        '<a class="pill pill-icon' + (dir ? ' has-img' : '') + '" href="' + esc(L[k]) + '" ' +
+        'target="_blank" rel="noopener noreferrer" ' +
+        'title="' + esc(name) + '" aria-label="' + esc(name) + '">' +
+          // the official logo, when the department has added the file
+          (dir ? '<img class="plink-img" src="' + esc(dir + k + '.svg') + '" alt="" ' +
+                 'width="22" height="22">' : '') +
+          // the pictogram, shown only while that file is missing
+          '<svg class="plink-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+            GLYPHS[k] + '</svg>' +
           '<span class="plink-name">' + esc(name) + '</span>' +
         '</a>').join('') + '</div>');
   }

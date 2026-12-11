@@ -4,6 +4,223 @@ Newest first. Each entry says what was asked for, which files changed, and why.
 
 ---
 
+## 11 December 2026 (latest) — New research area, and outside links removed
+
+### 1. Matrix Theory & Linear Algebra is now a research area
+
+Swanand Khare's specialism had no home in the 14 areas. *Combinatorics &
+Number Theory* was wrong (its matrix subarea is **combinatorial** matrix
+theory — graphs — and he does not work in number theory), and *Algebra* here
+means commutative, homological, Lie and algebraic geometry.
+
+So a 15th area was added rather than forcing him into the wrong box:
+
+| File | Change |
+|------|--------|
+| `research.html` | New subarea panel **Matrix Theory & Linear Algebra** under *Applied Mathematics*, with the topic *Applied & Computational Linear Algebra* |
+| `people-data.js` | `"linear-algebra": "Matrix Theory & Linear Algebra"` added to `DEPT_AREAS`; Khare tagged `linear-algebra` + `data-analysis` |
+| `main.js` | Site-search entry for the new area |
+
+**To add another area later, three files must change together:** the panel in
+`research.html`, the `DEPT_AREAS` entry in `people-data.js`, and the search
+line in `main.js`. Miss the `DEPT_AREAS` entry and the pill silently vanishes
+— `people.js` drops any area id the list does not know.
+
+### 2. Bug: a new area would never have reached the live portal
+
+`init_db()` wrote the area list to the database **only when the people table
+was empty** — that is, only on the very first start. On the CIC server, where
+the database already exists, editing `people-data.js` would have left the
+portal serving the old list, and every pill using the new area would have
+disappeared without an error.
+
+`backend/server.py` now re-reads the area list on every start and updates it
+if it differs. The list belongs to the site files — nothing in the portal
+edits it — so the file is the right source of truth. Verified by removing the
+area from a live database and restarting: it came back.
+
+### 3. Institute profile links removed from all 40 faculty
+
+At the department's request. Personal pages will be supplied instead; the
+"Website — Personal page" row is already there waiting for them.
+
+* `people-data.js` — `profile` blanked on all 40
+* `JSON-files/1-faculty/faculty-current.json` — blanked there too, **otherwise
+  the next import would have put all 40 straight back**
+* `JSON-files/1-faculty/_institute-profile-links-removed.json` — the 40 URLs
+  kept here so they are not lost. To restore one, paste it back into that
+  person's `profile` field from the portal (admin only).
+
+The field and its rendering are untouched, so nothing needs rebuilding if the
+department changes its mind.
+
+### 4. The research scholars' website link removed
+
+`people.html` carried a sentence pointing at an outside scholars' site on
+Google Sites. Removed; the paragraph now ends after the list of areas.
+
+Checked afterwards: the only external links left hard-coded in the pages are
+the institute homepage, institute admissions, CDC, Google Fonts and the map
+directions on the contact page.
+
+**Scholars' own personal pages are untouched** — all 27 are genuine personal
+sites from the team's collected file (plus Amrita Paul's and Sanajit Patra's,
+added on request). No scholar or postdoc ever carried an institute link.
+
+---
+
+## 11 December 2026 (earlier) — Research areas for four faculty
+
+Five faculty had no research area, so they appeared under no heading on the
+Research page and were skipped by the People directory's area filter. Their
+areas were looked up from their institute profiles, personal pages and
+publication records, and four have been filled in.
+
+| Faculty | Area(s) set | Taken from |
+|---|---|---|
+| Aniket Biswas | Statistical Inference · Reliability & Survival Analysis | His institute page: multiple hypothesis testing and false discovery rate, plus reliability analysis |
+| Arindam Banerjee | Algebra · Combinatorics & Number Theory | His institute page: commutative and homological algebra, algebraic geometry, combinatorial commutative algebra, random graphs |
+| Firoj Sk | Differential & Integral Equations · Analysis | His own publications page and Google Scholar: analysis of PDEs, nonlocal PDEs, eigenvalue problems, functional inequalities in fractional Sobolev spaces |
+| Swanand Ravindra Khare | Data Analysis | His institute page: computational methods in statistics |
+
+**Pawan Kumar is deliberately left with no research area**, as instructed by
+the department. Please do not "fix" this in a later pass.
+
+### Open: the site has no area for linear algebra
+
+Swanand Khare's stated specialisms are applied and computational linear
+algebra, computational methods in statistics, and predictive maintenance.
+Only the second has a home in the site's 14 areas, so that is all he carries.
+
+He was briefly filed under *Combinatorics & Number Theory*, because that
+area's subareas include *combinatorial matrix theory*. The department
+corrected this: that subarea is graph-theoretic matrix theory, not numerical
+linear algebra, and he does not work in number theory. *Algebra* does not fit
+either — its subareas are commutative, homological, Lie and associative
+algebra, algebraic K-theory and algebraic geometry.
+
+So **numerical and applied linear algebra is missing from the research
+structure altogether**. If the department wants it represented, the fix is a
+new subarea on the Research page rather than a tag on one person — say under
+*Applied Mathematics*. Until then his linear-algebra work is not listed
+anywhere.
+
+His predictive-maintenance work would also fit *Reliability & Survival
+Analysis* (subareas: reliability theory, life testing). Not added — awaiting
+the department's word.
+
+Faculty with at least one area: **40 of 41**.
+
+The five members of staff also have no research area. That is correct — they
+are administrative and technical staff, not researchers.
+
+Changed: `people-data.js`.
+
+---
+
+## 11 December 2026 (earlier) — Six official logos installed
+
+The department supplied the real logo files, so the pictograms are now used
+only for the two services still missing.
+
+### Installed in `assets/icons/`
+
+`scholar.svg` · `orcid.svg` · `researchgate.svg` · `scopus.svg` ·
+`dblp.png` · `mathscinet.png`
+
+Still to come: `arxiv.svg` and `linkedin.svg`. Those two keep their pictogram
+until the files arrive — nothing is broken in the meantime.
+
+### Wide logos no longer have to be cropped
+
+Google Scholar, ORCID and ResearchGate publish a square mark; Scopus, DBLP
+and MathSciNet publish only a wide wordmark, which a square 46 px box would
+have squeezed into a smudge.
+
+`people.js` now measures each logo once it has loaded and, if it is more than
+1.35 times as wide as it is tall, adds `.pill-wide`; `style.css` lets that box
+stretch and gives the taller wordmarks a little more height. So no logo is
+cropped or distorted — which also keeps the department on the right side of
+terms such as ORCID's, which forbid altering the mark.
+
+Any logo added later is laid out correctly with nothing to configure.
+
+### `.png` logos are accepted too
+
+DBLP and MathSciNet were only available as images. `people.js` now asks for
+`<name>.svg` first and `<name>.png` second before falling back to the
+pictogram, so either format works. SVG is still preferred — a PNG is slightly
+soft on a high-resolution screen.
+
+### Also in this release
+
+* **Sanajit Patra** — DBLP profile added
+  (`https://dblp.org/pid/443/3395.html`), in both
+  `JSON-files/2-research-scholars/research-scholars-current.json` and
+  `people-data.js`.
+* **Amrita Paul** — personal website `https://amritapaul1618.github.io`.
+* **Research areas on the cryptography scholars.** The site's
+  `combinatorics` tag is labelled *Combinatorics & Number Theory*, and four
+  cryptography scholars were carrying it as well as `cryptography`. The
+  department confirmed they do not work in that area, so the tag was removed
+  from **Pratima Jana**, **Maria Leslie**, **Ikebana Biswas** and **Sudip
+  Singha**. *Combinatorics & Number Theory* goes from 22 people to 18.
+
+  All four came in with the original site data rather than the team's
+  collected JSON files, so the fix lives in `people-data.js` — an import of
+  `research-scholars-current.json` will not undo it.
+
+### Checked
+
+All eight pills rendered on one profile: six logos at their true proportions,
+two pictograms where the file is absent, no broken images. 445 tests pass.
+
+---
+
+## 11 December 2026 (earlier) — The official logos, and two data fixes
+
+### Official logos on profile pages
+
+Asked for: the services' own logos rather than the site's drawings.
+
+The logo files themselves cannot be shipped in this repository — they are
+trademarks and each owner sets its own terms — so the site is now set up to
+use them the moment the department adds the files, and to carry on working
+until then.
+
+| File | What changed |
+|------|--------------|
+| `assets/icons/README.md` | Rewritten: the eight file names, where to download each logo, and the terms to read first. **Start here.** |
+| `site-config.js` | New `profile_icons: "assets/icons/"` setting, with a comment explaining it |
+| `people.js` | Each pill now holds the official logo *and* the pictogram; the `error` listener drops a logo file that is not there |
+| `style.css` | `.has-img` / `.icon-missing` rules that decide which of the two is shown |
+
+**To use a logo:** put the `.svg` file in `assets/icons/` under the name in
+the README table and reload. That is the whole job.
+
+**Nothing breaks while you collect them.** A service whose file is missing
+keeps its pictogram, so the logos can be added one at a time instead of all
+eight at once. Verified by loading a profile with two logo files present and
+one absent: two logos, one pictogram, no broken image.
+
+**To go back to the drawings:** set `profile_icons: ""` in `site-config.js`.
+
+### Amrita Paul's personal website
+
+`https://amritapaul1618.github.io` added in
+`JSON-files/2-research-scholars/research-scholars-current.json` and in
+`people-data.js`. The `https://` is required; a bare domain is read as a
+folder on this site and the link breaks.
+
+### Pratima Jana's research area
+
+She works only in cryptography. `combinatorics` removed from her `areas` in
+`people-data.js`. She is not in any of the team's collected JSON files — she
+came in with the original site data — so `people-data.js` is where that fix
+belongs.
+
+---
+
 ## 11 December 2026 (later) — Icons in the Research profiles row
 
 The row stays exactly where it was, under the publications on a faculty page
